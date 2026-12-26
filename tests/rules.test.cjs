@@ -1,0 +1,99 @@
+'use strict';
+const t=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const {base,decision,erpReads,methodRules,verifyGrant}=require('../app/lib/policy.cjs');
+const site='https://erp.example.test',rules=list=>({...base,readOnly:true,allow:['erp.example.test'],methodRules:list});
+const ask=(path,policy,method='GET',body)=>decision(site+path,policy,{method,body});
+
+t('without method rules, read-only mode behaves exactly as it did',()=>{
+ const old={...base,readOnly:true};
+ for(const m of ['GET','HEAD','OPTIONS','get'])assert.equal(ask('/x',old,m),'');
+ for(const m of ['POST','PUT','PATCH','DELETE'])assert.equal(ask('/x',old,m),'Read-only method policy');
+ assert.equal(decision('wss://erp.example.test/live',old),'WebSockets unavailable in read-only mode');
+ assert.equal(ask('/x',{...base},'POST'),'');
+ assert.equal(ask('/x',{...old,methodRules:[]},'POST'),'Read-only method policy');
+});
+t('a named POST read opens and nothing beside it does',()=>{
+ const p=rules([{method:'POST',path:'/api/query',effect:'allow'}]);
+ assert.equal(ask('/api/query',p,'POST'),'');assert.equal(ask('/api/query?top=50',p,'POST'),'');
+ for(const x of ['/api/query/','/api/query2','/api/query/run','/API/QUERY','/api//query','/x/api/query','/api/query;v=1','/api%2Fquery','/api/%71uery%00','/api/query%3Bx','/api/query?_method=DELETE'])assert.equal(ask(x,p,'POST'),'Read-only method policy',x);
+ for(const m of ['PUT','PATCH','DELETE'])assert.equal(ask('/api/query',p,m),'Read-only method policy');
+ assert.equal(decision('https://other.example.test/api/query',{...p,allow:[]},{method:'POST'}),'');
+ assert.equal(decision('https://other.example.test/api/query',{...rules([{method:'POST',path:'/api/query',effect:'allow',host:'erp.example.test'}]),allow:[]},{method:'POST'}),'Read-only method policy');
+});
+t('a GET that posts an invoice is blocked however the address is spelled',()=>{
+ const p=rules([{method:'GET',path:'/ap/post-invoice*',effect:'block'}]);
+ assert.equal(ask('/ap/invoices',p),'');
+ for(const x of ['/ap/post-invoice','/ap/post-invoice?doc=1','/ap/post-invoice/10422','/AP/Post-Invoice','/ap/post%2Dinvoice','/ap/%70ost-invoice','/ap/post%252Dinvoice','/ap//post-invoice','/ap/x/../post-invoice','/ap/x/%2e%2e/post-invoice','/ap/post-invoice;jsessionid=1','/ap;x=1/post-invoice','/ap\\post-invoice','/ap%5Cpost-invoice','/ap%2Fpost-invoice'])assert.equal(ask(x,p),'Blocked by method rule',x);
+ assert.equal(ask('/ap/post-invoice',{...p,readOnly:false}),'Blocked by method rule');
+ assert.equal(ask('/ap/%zz',p),'Unreadable request path');assert.equal(ask('/ap/100%25',p),'');
+});
+t('a block rule can name the action in the query, and always beats an allow rule',()=>{
+ const p=rules([{method:'GET',path:'/app/invoice.do',effect:'block',query:{action:'post'}},{method:'POST',path:'*',effect:'allow'},{method:'*',path:'/admin*',effect:'block'}]);
+ assert.equal(ask('/app/invoice.do?action=view',p),'');
+ for(const x of ['?action=post','?ACTION=POST','?action=view&action=post','?a=1&action=%70ost'])assert.equal(ask('/app/invoice.do'+x,p),'Blocked by method rule',x);
+ assert.equal(ask('/search',p,'POST'),'');assert.equal(ask('/admin/users',p,'POST'),'Blocked by method rule');
+ const read=rules([{method:'POST',path:'/q',effect:'allow',query:{mode:'read'}}]);
+ assert.equal(ask('/q?mode=read',read,'POST'),'');assert.equal(ask('/q?mode=read&mode=write',read,'POST'),'Read-only method policy');
+});
+const part=(line,extra='')=>'Content-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n\r\n'+line+'\r\n'+extra+'Accept: application/json\r\n\r\n\r\n';
+const batch=(...parts)=>parts.map(x=>'--batch_1\r\n'+x).join('')+'--batch_1--\r\n';
+t('an OData batch passes only when every request inside it is a read',()=>{
+ const p=rules([...erpReads,{method:'GET',path:'*/PostInvoice*',effect:'block'}]),url='/sap/opu/odata/sap/ZAR_SRV/$batch',go=(b,u=url)=>ask(u,p,'POST',b);
+ assert.equal(go(batch(part('GET OpenItems?$top=50 HTTP/1.1'),part('GET Customers HTTP/1.1'))),'');
+ assert.equal(go(batch(part('GET OpenItems HTTP/1.1')),url.replace('$','%24')),'');
+ const change='Content-Type: multipart/mixed; boundary=changeset_1\r\n\r\n--changeset_1\r\n'+part('POST Invoices HTTP/1.1')+'--changeset_1--\r\n';
+ for(const [what,b] of Object.entries({
+  'a write beside a read':batch(part('GET OpenItems HTTP/1.1'),change),'a change set alone':batch(change),
+  'a plain POST part':batch(part('POST Invoices HTTP/1.1')),'a MERGE':batch(part('MERGE Invoices(1) HTTP/1.1')),'a DELETE without a version':batch(part('DELETE Invoices(1)')),
+  'a method override':batch(part('GET Invoices(1) HTTP/1.1','X-HTTP-Method: DELETE\r\n')),
+  'no closing mark':batch(part('GET OpenItems HTTP/1.1')).replace('--batch_1--',''),'text after the end':batch(part('GET OpenItems HTTP/1.1'))+part('POST Invoices HTTP/1.1'),
+  'an empty batch':'--batch_1--\r\n','no batch at all':'POST Invoices','nothing':''
+ }))assert.equal(go(b),'Request body holds a write',what);
+ assert.equal(go(batch(part('GET PostInvoice?doc=1 HTTP/1.1'))),'Blocked by method rule');
+ assert.equal(go(batch(part('GET https://elsewhere.example/x HTTP/1.1'))),'Batch reaches another site');
+ assert.equal(go(undefined),'Request body could not be checked');assert.equal(go(null),'Request body could not be checked');
+ const json=list=>JSON.stringify({requests:list});
+ assert.equal(go(json([{id:'1',method:'get',url:'OpenItems'}])),'');
+ for(const list of [[],[{id:'1',method:'POST',url:'Invoices'}],[{id:'1',method:'GET',url:'A'},{id:'2',method:'PATCH',url:'B'}],[{id:'1',method:'GET',url:'A',headers:{'X-HTTP-Method-Override':'DELETE'}}]])assert.equal(go(json(list)),'Request body holds a write');
+});
+t('a GraphQL request passes only as a query',()=>{
+ const p=rules(erpReads),go=q=>ask('/graphql',p,'POST',typeof q==='string'?JSON.stringify({query:q}):JSON.stringify(q));
+ for(const q of ['{ invoices { id } }','query Open { invoices(status:"mutation { x }") { id } }','# mutation { x }\nquery { a }','fragment F on Invoice { id } query { invoices { ...F } }',[{query:'{a}'},{query:'query{b}'}]])assert.equal(go(q),'',JSON.stringify(q));
+ for(const q of ['mutation { post(id:1) { id } }','query A { a } mutation B { b }','subscription { x }','fragment F on I { id } mutation { x }','query { a','}{ a','',{extensions:{persistedQuery:{sha256Hash:'x'}}},[{query:'{a}'},{query:'mutation{b}'}],[]])assert.equal(go(q),'Request body holds a write',JSON.stringify(q));
+ assert.equal(ask('/graphql',p,'POST','query { a }'),'Request body holds a write');
+});
+t('a live connection needs its own rule',()=>{
+ const p=rules([{method:'WS',path:'/live/*',effect:'allow'}]);
+ assert.equal(decision('wss://erp.example.test/live/orders',p),'');
+ assert.equal(decision('wss://erp.example.test/other',p),'WebSockets unavailable in read-only mode');
+ assert.equal(decision('wss://erp.example.test/live/orders',rules([{method:'POST',path:'*',effect:'allow'}])),'WebSockets unavailable in read-only mode');
+ assert.equal(decision('wss://erp.example.test/live/orders',rules([{method:'WS',path:'*',effect:'allow'},{method:'*',path:'/live/*',effect:'block'}])),'Blocked by method rule');
+});
+t('bad rules close the door instead of opening it',()=>{
+ for(const r of [{},null,[],{method:'POST',path:'/x'},{method:'POST',path:'x',effect:'allow'},{method:'TRACE',path:'/x',effect:'block'},{method:'POST',path:'/x',effect:'maybe'},{method:'DELETE',path:'/x',effect:'allow'},{method:'*',path:'/x',effect:'allow'},{method:'POST',path:'/x',effect:'allow',regex:'.*'},{method:'POST',path:'/x',effect:'allow',body:'xml'},{method:'GET',path:'/x',effect:'block',body:'graphql'},{method:'GET',path:'/x',effect:'block',query:{}},{method:'GET',path:'/x',effect:'block',query:'a=b'},{method:'GET',path:'/x\n',effect:'block'}]){
+  assert.throws(()=>methodRules([r]),undefined,JSON.stringify(r));
+  assert.equal(ask('/anything',rules([r])),'Invalid method rules',JSON.stringify(r));
+ }
+ for(const v of ['allow',7,{},Array(65).fill({method:'GET',path:'/x',effect:'block'})])assert.equal(ask('/anything',{...base,methodRules:v}),'Invalid method rules');
+});
+t('signed policies carry method rules, and a policy with a bad one is refused',()=>{
+ const keys=crypto.generateKeyPairSync('ed25519'),sign=g=>{const body=JSON.stringify(g);return JSON.stringify({body,signature:crypto.sign(null,Buffer.from(body),keys.privateKey).toString('base64')});};
+ const g={...base,readOnly:true,product:'Quorum Browser',version:1,workspace:'qa',issued:1,expires:Date.now()+360000,connector:'a'.repeat(64),allow:['erp.example.test']};
+ assert.equal('methodRules' in verifyGrant(sign(g),keys.publicKey),false);
+ const p=verifyGrant(sign({...g,methodRules:[{method:'POST',path:'/api/query',effect:'allow'}]}),keys.publicKey);
+ assert.equal(ask('/api/query',p,'POST'),'');assert.equal(ask('/api/other',p,'POST'),'Read-only method policy');
+ assert.throws(()=>verifyGrant(sign({...g,methodRules:[{method:'POST',path:'/api/query'}]}),keys.publicKey));
+});
+t('a request the server could read differently is not treated as a read',()=>{
+ const p=rules(erpReads),b='/x/$batch',go=(u,body)=>ask(u,p,'POST',body);
+ // The real boundary travels in a header we do not see. This body is a read under one boundary and a write under the other.
+ const decoy='--decoy\r\nContent-Type: application/http\r\n\r\nGET A HTTP/1.1\r\n\r\n--real\r\nContent-Type: application/http\r\n\r\nPOST Invoices HTTP/1.1\r\n\r\n--real--\r\n--decoy--\r\n';
+ assert.equal(go(b,decoy),'Request body holds a write');
+ assert.equal(go(b,decoy.replace('HTTP/1.1\r\n\r\n--real','HTTP/1.1\r\n--real')),'Request body holds a write');
+ assert.equal(go(b,'--a\r\nContent-Type: application/http\r\n\r\nGET A HTTP/1.1\r\rPOST B HTTP/1.1\r\n\r\n--a--'),'Request body holds a write');
+ // Parsers disagree about which of two equal names counts.
+ assert.equal(go('/graphql','{"query":"mutation{b}","query":"{a}"}'),'Request body holds a write');
+ assert.equal(go('/graphql','{"\\u0071uery":"mutation{b}","query":"{a}"}'),'Request body holds a write');
+ assert.equal(go(b,'{"requests":[{"method":"POST","method":"GET","url":"A"}]}'),'Request body holds a write');
+ assert.equal(go('/graphql','{"query":"{a}","variables":{"note":"\\"query\\": 1","list":[{"a":1},{"a":2}]}}'),'');
+});

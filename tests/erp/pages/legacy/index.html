@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Old system</title><link rel="stylesheet" href="old.css"></head>
+<body>
+<div class="bar">OLD SYSTEM &nbsp; Sample Fittings Co. (made-up data)</div>
+<div class="menu"><a href="#ar">Receivables</a><a href="#so">Orders</a><a href="#gl">Ledger</a><a href="#cr">Credit</a></div>
+<!-- Page layout done with a table, and every panel in its own frame, as older systems do. -->
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td>
+ <div class="box"><form class="form"><table><tr>
+  <td><label for="ar">Open AR</label></td><td><input id="ar" readonly value="$37,726.50"></td>
+  <td><label for="so">Open orders</label></td><td><input id="so" readonly value="2"></td>
+ </tr><tr>
+  <td><label for="je">Last entry</label></td><td><input id="je" readonly value="JE88421"></td>
+  <td><label for="as">As of</label></td><td><input id="as" readonly value="05/31/2027"></td>
+ </tr></table></form></div>
+ <div class="box"><h2>Open receivables</h2><iframe name="receivables" title="Open receivables" src="receivables.html" height="262"></iframe></div>
+ <div class="box"><h2>Order lines</h2><iframe name="orders" title="Order lines" src="orders.html" height="116"></iframe></div>
+ <div class="box"><h2>Trial balance</h2><iframe name="ledger" title="Trial balance" src="ledger.html" height="172"></iframe></div>
+ <div class="box"><h2>Credit limits</h2><iframe name="credit" title="Credit limits" src="credit.html" height="136"></iframe></div>
+</td></tr></table>
+</body>
+</html>

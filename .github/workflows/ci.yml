@@ -1,0 +1,125 @@
+# Runs on GitHub's own machines, which are free for a public repository.
+# No secret is needed to build, test or list the parts. Signing is a separate job
+# that a person starts, and it does nothing until its settings exist.
+name: CI
+on:
+  pull_request:
+    paths: ['app/**', 'tests/**', 'scripts/**', 'packaging/**', 'package.json', 'package-lock.json', 'engine/Cargo.lock', '.github/workflows/ci.yml']
+  push:
+    branches: [trunk]
+    paths: ['app/**', 'tests/**', 'scripts/**', 'packaging/**', 'package.json', 'package-lock.json', 'engine/Cargo.lock', '.github/workflows/ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    name: Tests, 12-fault suite and parts list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Turn on Chromium's own sandbox helper
+        run: |
+          node -e "require('electron')"
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Smoke test
+        run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run smoke
+        env:
+          QB_VIRTUAL_DISPLAY: '1'
+      - name: Twelve planted faults, three clean runs
+        run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run erp
+      - name: Parts list, checked against npm's own
+        run: |
+          npm run sbom
+          npm sbom --package-lock-only --sbom-format cyclonedx > /tmp/npm.json
+          node -e "
+            const list=f=>[...new Set(JSON.parse(require('fs').readFileSync(f,'utf8')).components.map(c=>c.purl).filter(p=>p?.startsWith('pkg:npm/')))].sort().join('\n');
+            const a=list('artifacts/sbom/quorum-browser.cdx.json'),b=list('/tmp/npm.json');
+            if(a!==b)throw Error('The two lists differ');
+            console.log(a.split('\n').length+' npm packages, both lists agree');"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: erp-results-and-parts-list
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  windows-package:
+    name: Windows package, signed when signing is set up
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write # A short-lived sign-in to Azure. No password is stored.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run package -- win32 x64 artifacts/windows
+      - name: Is signing set up?
+        id: signing
+        shell: bash
+        env:
+          CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
+          TENANT: ${{ secrets.AZURE_TENANT_ID }}
+          SUBSCRIPTION: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          if [ -n "$CLIENT" ] && [ -n "$TENANT" ] && [ -n "$SUBSCRIPTION" ] && [ -n "$ENDPOINT" ] && [ -n "$ACCOUNT" ] && [ -n "$PROFILE" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing is not set up. This package is unsigned and is not for release."
+          fi
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        if: steps.signing.outputs.ready == 'yes'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        if: steps.signing.outputs.ready == 'yes'
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\artifacts\windows
+          files-folder-recurse: true
+          files-folder-filter: exe,dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Read the signature back
+        if: steps.signing.outputs.ready == 'yes'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem artifacts\windows -Recurse -Filter 'Quorum Browser.exe' | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature $exe.FullName
+          if ($sig.Status -ne 'Valid') { throw "Signature is $($sig.Status)" }
+          Write-Output "Signed by $($sig.SignerCertificate.Subject)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-package-${{ steps.signing.outputs.ready == 'yes' && 'signed' || 'unsigned-not-for-release' }}
+          path: artifacts/windows/
+          retention-days: 7

@@ -4,7 +4,7 @@
 
 [Try the web demo](https://quorumproof.com/browser/#demo) · [Get the desktop preview](https://github.com/Quorum-Proof/quorum-browser/releases/tag/v0.2.0) · [Run a workflow](engine/README.md)
 
-Quorum Browser is a free, open source desktop browser from QuorumProof. Open two pages, choose **Split**, then **Compare** to see which lines of text appear on just one side. To follow a single page, select **Check page changes**, record a reference, change or reload the page and check it again.
+Quorum Browser is a free, open source desktop browser from QuorumProof. Open two pages, choose **Split**, then **Compare**. It matches amounts, dates and document numbers row by row and shows the ones that do not agree. To follow a single page, select **Check page changes**, record a reference, change or reload the page and check it again.
 
 ![Quorum Browser new tab page with Proof and the browser tools](docs/browser.png)
 
@@ -48,13 +48,35 @@ npm start
 ## Controls
 
 - Use Command on Mac or Control on Windows and Linux. L selects the address bar, T opens a tab, W closes it, Shift T reopens a recently closed page, F searches and D saves a bookmark.
-- Shift D pairs two loaded tabs of the same privacy type. Click a pane to move navigation controls to it. Compare reads visible body text locally. It samples up to 150,000 characters on each side and shows up to 30 unmatched lines per side.
-- The page check keeps an in-memory SHA-256 fingerprint of the text sample for that tab and address. A matching fingerprint cannot confirm a backend update, an input value or a visual change.
+- Shift D pairs two loaded tabs of the same privacy type. Click a pane to move navigation controls to it. Compare reads both pages on this computer, up to 150,000 characters each.
+- The page check keeps an in-memory SHA-256 fingerprint of what it read for that tab and address. A matching fingerprint cannot confirm a backend update or a visual change.
 - The shield shows connection details. **Site controls** sets HTTPS, request methods, domain allow and block lists, tracker filtering, file downloads, exports, search provider and history. Ctrl or Command P saves a PDF. Shift S with the same modifier saves the visible portion as a PNG.
 - **Workspaces** groups regular tabs. Saving strips queries and fragments. This can change how a saved page reopens. Private tabs share a temporary session until the last one closes.
 
 The release has no background profile import, automatic update service, password manager or extension store. It does not take over as the default browser.
 
+## Compare an old system with a new one
+
+Compare reads visible text, field values, frames from the same site and open web components. It writes one table row per line and matches rows by document number, account or item.
+
+- **Same value, different format is not a difference.** `$1,234.50` equals `1234.50`, `05/06/2027` equals `2027-05-06` and `INV10422` equals `INV-10422`. Amounts are compared exactly, never as floating point numbers.
+- **A real difference is named.** You see the document, the column, both values and how far apart they are. Missing rows, repeated rows, reversed signs, changed currencies and changed units each have their own message.
+- **What could not be read is said.** A frame from another site, a closed component, a grid that shows only some of its rows or a page over the limit gives the answer *Not fully checked*. It never gives *Values match*.
+
+Password, card and one-time code fields are never read. Text inside images and drawings is not read. Two pages that agree can still both be wrong, so check the books as well.
+
+### Run the 12-fault check
+
+```sh
+npm run erp
+```
+
+This opens two made-up systems on your computer. The old one uses frames, forms and nested tables. The new one uses web components and asks for its data in one POST. Three clean runs have to raise no alarm. Then twelve faults are planted, one at a time and all together, and each has to be caught. Four checks remove a protection and confirm that the fault then gets through. The faults are listed in [tests/erp/data/faults.json](tests/erp/data/faults.json). To look at the pages yourself, run `node tests/erp/server.cjs`.
+
+### Read-only work on a system that posts to read
+
+Many business systems send reads as POST, and some change data on a GET. A signed policy can name both. See [read-only rules](docs/READ-ONLY-RULES.md).
+
 ## Development
 
-The toolbar is local HTML in `app/ui`. Main-process decisions, site permissions and web views live in `app/main.cjs`. Reviewed IPC methods are in `app/preload.cjs`. The automation engine has its own build and tests in `engine/`. Use synthetic fixtures for contributions. Please include a regression test for a changed behavior. See [NOTICE](NOTICE) for attribution and branding.
+The toolbar is local HTML in `app/ui`. Main-process decisions, site permissions and web views live in `app/main.cjs`. The page reader is `app/lib/extract.cjs` and the comparison is `app/lib/compare.cjs`. `npm run sbom` writes a parts list for the browser and the engine. Reviewed IPC methods are in `app/preload.cjs`. The automation engine has its own build and tests in `engine/`. Use synthetic fixtures for contributions. Please include a regression test for a changed behavior. See [NOTICE](NOTICE) for attribution and branding.

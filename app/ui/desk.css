@@ -88,6 +88,12 @@ h1 span{color:var(--blue);background:linear-gradient(95deg,#006bcc,#464bdd,#7840
 .line{border-top:1px solid var(--line);justify-content:space-between;padding:11px 0;gap:6px}
 .line>button:first-child{min-width:0;flex:1;display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #contents .panelCard{border:1px solid #c4d4f0;padding:14px 15px;background:#f2f7ff;border-radius:14px;margin:9px 0}
+#contents .panelCard b,#contents .panelCard>span{display:block}
+#contents .panelCard.warn{border-color:#e9c38f;background:#fff7ea;color:#6b3a06}
+#contents .sides{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline;margin-top:8px;font-variant-numeric:tabular-nums}
+#contents .sides small{margin:0}
+#contents details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+#contents summary{font-weight:700;cursor:pointer;padding:4px 0}
 #contents .value{font-size:23px;font-weight:700;color:#0a6755}
 #contents .negative{color:#a34212}
 body.narrow #launchers{grid-template-columns:repeat(2,1fr)}
