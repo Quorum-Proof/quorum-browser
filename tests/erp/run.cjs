@@ -19,7 +19,8 @@ const part=name=>new Promise(done=>{
 });
 const say=(ok,...s)=>console.log((ok?'PASS  ':'FAIL  ')+s.filter(Boolean).join('  '));
 Promise.all([part('reader'),part('screens')]).then(([a,r])=>{
- if(!a||!r)process.exit(1);
+ // The exit code is set and the process ends by itself, so no output is cut off.
+ if(!a||!r){process.exitCode=1;return;}
  r.reader=a.reader;r.ok=a.ok&&r.ok;r.seconds=Math.round((Date.now()-began)/100)/10;
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(r,null,1)+'\n');
  console.log('Page reader');for(const c of r.reader)say(c.ok,c.name,...(c.bad||[]));
@@ -29,5 +30,5 @@ Promise.all([part('reader'),part('screens')]).then(([a,r])=>{
  console.log('\nControls, with a protection removed');for(const c of r.controls)say(c.ok,c.name);
  for(const s of r.noPicture||[])console.log('\nNo picture of '+s);
  console.log('\n'+(r.ok?'PASS':'FAIL')+'  '+r.faults.filter(f=>f.caught).length+' of 12 faults caught, '+r.clean.reduce((n,c)=>n+c.falseAlarms,0)+' false alarms in '+r.clean.length+' clean runs, '+r.reader.filter(c=>c.ok).length+' of '+r.reader.length+' reader checks, '+r.seconds+' seconds');
- process.exit(r.ok?0:1);
+ process.exitCode=r.ok?0:1;
 });
