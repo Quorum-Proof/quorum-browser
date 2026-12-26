@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; connect-src 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quorum Browser</title>
+<link rel="stylesheet" href="desk.css">
+<script defer src="desk.js"></script>
+</head>
+<body>
+<header>
+ <div class="tabs"><img src="../assets/mark-small.png" width="27" height="27" alt="Quorum Browser"><div id="tabs" role="tablist" aria-label="Tabs"></div>
+ <button data-icon="plus" data-cmd="new" aria-label="New tab"></button>
+ <button data-icon="private" data-cmd="private" aria-label="New private tab"></button>
+ <button class="mode" id="mode" data-cmd="runtime"><i></i><span>Personal</span></button></div>
+ <div id="bar">
+  <button id="back" data-icon="back" data-cmd="back" aria-label="Back"></button>
+  <button id="forward" data-icon="forward" data-cmd="forward" aria-label="Forward"></button>
+  <button id="reload" data-icon="reload" data-cmd="reload" aria-label="Reload"></button>
+  <button data-icon="home" data-cmd="home" aria-label="Home"></button>
+  <div class="address">
+   <button data-icon="shield" data-cmd="cert" aria-label="Connection and certificate" id="trust"></button>
+   <input id="url" autocomplete="off" spellcheck="false" placeholder="Search or enter a website" aria-label="Address and search">
+   <button data-icon="star" id="star" data-cmd="bookmark" aria-label="Bookmark this page"></button>
+  </div>
+  <button data-icon="split" data-cmd="split" aria-label="Toggle split view" id="split"></button>
+  <button data-icon="compare" data-cmd="compare" aria-label="Compare visible text"></button>
+  <button data-icon="receipt" data-cmd="checks" aria-label="Check page changes"></button>
+  <button data-icon="download" data-cmd="downloads" aria-label="Downloads"></button>
+  <button data-icon="panel" data-cmd="policy" aria-label="Privacy and policy"></button>
+  <button data-icon="menu" data-cmd="menu" aria-label="More tools"></button>
+ </div>
+ <div id="find" hidden><input id="needle" aria-label="Find in current page" placeholder="Find in page"><span id="count"></span>
+ <button data-icon="back" data-cmd="prev" aria-label="Previous match"></button><button data-icon="forward" data-cmd="next" aria-label="Next match"></button>
+ <button data-icon="close" data-cmd="endFind" aria-label="Close find bar"></button></div>
+ <div id="notice" hidden role="status"></div>
+</header>
+<div id="work">
+ <main id="stage">
+  <section id="home">
+   <div class="wrap">
+    <div class="brand"><img src="../assets/mark-small.png" width="35" height="35" alt="">QuorumProof</div>
+    <div class="feature">
+     <div><div class="eyebrow" id="eyebrow">Your browser</div>
+     <h1>Quorum <span>Browser</span></h1>
+     <p id="tag">“Success” is a bold claim. Check it.</p></div>
+     <div class="art"><img src="../assets/proof.webp" alt="Proof with the missing parcel"><b id="quip">Trust me?</b></div>
+    </div>
+    <div class="search"><span data-icon="search"></span>
+    <input id="search" autocomplete="off" aria-label="New tab search" placeholder="Search or enter a website">
+    <button data-icon="go" class="primary" data-cmd="go" aria-label="Go"></button></div>
+    <nav id="launchers" aria-label="Browser tools">
+     <button data-cmd="test"><span data-icon="bolt"></span><b>Live test</b><small>Catch the missing kit</small></button>
+     <button data-cmd="sets"><span data-icon="layers"></span><b>Workspaces</b><small>Save a set of tabs</small></button>
+     <button data-cmd="policy"><span data-icon="shield"></span><b>Site controls</b><small>Decide what can run</small></button>
+     <button data-cmd="runtime"><span data-icon="receipt"></span><b>Runtime</b><small id="rt-label">Managed verification</small></button>
+    </nav>
+    <div id="quick"></div>
+    <div class="help"><button data-cmd="marks">Bookmarks</button><button data-cmd="history">History</button><button data-cmd="about">Keyboard shortcuts</button><button data-cmd="privacy">Privacy</button></div>
+   </div>
+  </section>
+  <section id="problem" hidden><span data-icon="shield"></span><h2>We stopped here.</h2><p id="why"></p><div class="row"><button class="primary" data-cmd="home">New tab page</button><button data-cmd="policy">View policy</button></div></section>
+  <div id="division" hidden></div>
+ </main>
+ <aside id="side" hidden aria-labelledby="sideTitle">
+  <div class="panelTop"><h2 id="sideTitle"></h2><button data-cmd="hide" data-icon="close" aria-label="Close panel"></button></div>
+  <div id="contents"></div>
+ </aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Roboto Slab test fixture (`RobotoSlab-Regular.woff2`)
+Copyright (c) Google / Christian Robertson
+Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+Used only as an integration test fixture for WOFF2 decoding in `anvil-text`.

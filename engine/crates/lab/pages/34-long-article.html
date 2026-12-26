@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Long Article</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+body{padding:0;background:#fff}
+.shell{display:grid;grid-template-columns:230px minmax(0,720px);gap:40px;max-width:1040px;margin:0 auto;padding:28px 24px}
+.toc{position:sticky;top:24px;align-self:start;background:#f8fafc;border:1px solid #e2e8f0;padding:16px;border-radius:8px;font-size:14px}
+.toc a{display:block;color:#0f4c5c;text-decoration:none;margin:6px 0}
+blockquote{margin:18px 0;padding:12px 18px;border-left:4px solid #0f4c5c;background:#f0fdfa;font-style:italic;color:#134e4a}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:6px;overflow-x:auto;font-size:13px}
+.note{background:#fffbeb;border:1px solid #f59e0b;padding:12px 16px;border-radius:6px;font-size:14px}
+</style></head><body>
+<div class="shell">
+  <aside class="toc"><strong>Contents</strong><a href="#s1">1. Optics &amp; Range</a><a href="#s2">2. Power Budget</a><a href="#s3">3. Field Notes</a></aside>
+  <article>
+    <p style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin:0">Technical Monograph</p>
+    <h1 style="font-size:32px;margin:6px 0 12px">Designing a Tidal Channel Lamp</h1>
+    <p>Small channel markers need crisp beams that stay readable through coastal haze without draining compact battery banks during long winter nights.</p>
+    <h2 id="s1">1. Optics &amp; Range</h2>
+    <p>A stepped acrylic lens narrows vertical spread to six degrees so light reaches boats near the waterline rather than scattering into the sky.</p>
+    <blockquote>Steady cadence beats raw brightness: a clean two-second pulse reads farther in mist than an unfocused flood.</blockquote>
+    <h2 id="s2">2. Power Budget</h2>
+    <pre>duty_cycle = 0.25
+peak_watts = 4.0
+nightly_wh = duty_cycle * peak_watts * 12  # 12 Wh</pre>
+    <div class="note"><strong>Field tip:</strong> Mount the solar panel ten degrees past latitude to clear winter frost promptly.</div>
+    <h2 id="s3">3. Field Notes</h2>
+    <p>Seals inspected after ninety cycles showed zero moisture ingress across the brass flange or cable gland.<sup>1</sup></p>
+    <hr><p style="font-size:13px;color:#64748b"><sup>1</sup> Simulated workshop test log, Cedar Cove bench fixture.</p>
+  </article>
+</div>
+</body></html>

@@ -1,0 +1,15 @@
+{
+  "name":"Stock reservation",
+  "steps":[
+    {"op":"open","url":"/dispatch","label":"Open dispatch"},
+    {"op":"expect","target":"#balance","text":"24","label":"Check opening stock"},
+    {"op":"fill","target":"#unit","value":"8","label":"Enter quantity"},
+    {"op":"select","target":"#bay","value":"East","label":"Select East dock"},
+    {"op":"check","target":"#review","label":"Check packing list"},
+    {"op":"click","target":"#reserve","label":"Reserve kits"},
+    {"op":"wait","stable_ms":150,"target":"#note","text":"Kits reserved for pickup.","label":"Wait for confirmation"},
+    {"op":"expect","target":"#reserved","text":"8","label":"Verify quantity"},
+    {"op":"expect","target":"#dock","text":"East","label":"Verify dock"},
+    {"op":"expect","target":"#balance","text":"16","label":"Reconcile stock"}
+  ]
+}

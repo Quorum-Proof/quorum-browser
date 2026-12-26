@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lists</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.box{background:#fff;border:1px solid #d7e0ea;padding:14px 18px;border-radius:6px}
+h2{font-size:15px;margin:0 0 8px;color:#0f4c5c}
+.inside{list-style:square inside;background:#f1f5f9;padding:8px}
+.alpha{list-style-type:lower-alpha}
+.roman{list-style-type:upper-roman}
+dt{font-weight:700;margin-top:8px;color:#1e293b}
+dd{margin:2px 0 0 18px;color:#475569}
+</style></head><body>
+<h1>Lists and Definitions</h1>
+<div class="grid">
+  <div class="box"><h2>Unordered &amp; Nested</h2>
+    <ul><li>Workshop tools<ul><li>Brass dividers</li><li>Cedar ruler</li><li>Folding knife</li></ul></li>
+    <li>Field packs</li><li>Signal flags</li></ul>
+    <ul class="inside"><li>Inside square marker one</li><li>Inside square marker two</li></ul>
+  </div>
+  <div class="box"><h2>Ordered Variants</h2>
+    <ol start="4"><li>Fourth station</li><li>Fifth station</li><li>Sixth station</li></ol>
+    <ol class="alpha"><li>Alpha note</li><li>Beta note</li><li>Gamma note</li></ol>
+    <ol class="roman" reversed><li>Third mark</li><li>Second mark</li><li>First mark</li></ol>
+  </div>
+  <div class="box"><h2>Definition List</h2>
+    <dl><dt>Bearing</dt><dd>Horizontal angle clockwise from north.</dd>
+    <dt>Slack water</dt><dd>Brief pause between incoming and outgoing tide.</dd>
+    <dt>Sextant</dt><dd>Instrument measuring altitude of a bright body.</dd></dl>
+  </div>
+</div>
+</body></html>

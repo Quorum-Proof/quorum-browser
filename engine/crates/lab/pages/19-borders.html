@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Borders</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.b{background:#fff;height:96px;padding:12px;box-sizing:border-box;font-weight:700;border-width:6px;border-color:#0f4c5c}
+.out{outline:4px solid #d97706;outline-offset:4px;border:3px solid #1e293b}
+.asym{border-top:8px solid #dc2626;border-right:4px dashed #2563eb;border-bottom:10px double #16a34a;border-left:6px dotted #9333ea}
+</style></head><body>
+<h1>Border Styles, Asymmetric Sides &amp; Outline</h1>
+<div class="g">
+  <div class="b" style="border-style:solid">solid</div>
+  <div class="b" style="border-style:dashed">dashed</div>
+  <div class="b" style="border-style:dotted">dotted</div>
+  <div class="b" style="border-style:double">double</div>
+  <div class="b" style="border-style:groove;border-color:#64748b">groove</div>
+  <div class="b" style="border-style:ridge;border-color:#64748b">ridge</div>
+  <div class="b" style="border-style:inset;border-color:#64748b">inset</div>
+  <div class="b" style="border-style:outset;border-color:#64748b">outset</div>
+</div>
+<div class="g" style="grid-template-columns:1fr 1fr;margin-top:24px">
+  <div class="b out">Outline with 4px offset</div>
+  <div class="b asym">Asymmetric width, style &amp; color per side</div>
+</div>
+</body></html>

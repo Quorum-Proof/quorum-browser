@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Positioned Boxes</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.stage{position:relative;height:360px;background:#e2e8f0;border:2px solid #64748b;overflow:hidden;padding:16px}
+.stat{background:#fff;border:1px solid #94a3b8;padding:10px;width:220px;margin-bottom:12px}
+.rel{position:relative;top:14px;left:28px;background:#fef3c7;border:2px solid #d97706;padding:10px;width:220px}
+.abs-tl{position:absolute;top:16px;right:16px;background:#0f4c5c;color:#fff;padding:12px;width:190px}
+.abs-br{position:absolute;bottom:16px;right:16px;background:#9f1239;color:#fff;padding:12px;width:190px}
+.inset{position:absolute;inset:190px 420px 24px 24px;background:#dcfce7;border:2px solid #15803d;padding:10px}
+.fix{position:fixed;bottom:20px;right:24px;background:#1e293b;color:#f8fafc;padding:8px 14px;border-radius:999px;font-size:13px}
+</style></head><body>
+<h1>Positioned Boxes</h1>
+<div class="stage">
+  <div class="stat">Static normal flow box</div>
+  <div class="rel">Relative: top 14px, left 28px</div>
+  <div class="abs-tl">Absolute top-right<br>top:16px; right:16px</div>
+  <div class="abs-br">Absolute bottom-right<br>bottom:16px; right:16px</div>
+  <div class="inset">Inset shorthand box (top/right/bottom/left) anchored to containing block.</div>
+</div>
+<div class="fix">Fixed pill (bottom:20px; right:24px)</div>
+</body></html>

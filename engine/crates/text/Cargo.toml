@@ -1,0 +1,16 @@
+[package]
+name = "anvil-text"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+fontdb = "0.24"
+harfrust = "0.16"
+lru = "0.19"
+read-fonts = "0.47"
+swash = "0.2"
+unicode-bidi = "0.3"
+unicode-linebreak = "0.1.5"
+wuff = "0.2"

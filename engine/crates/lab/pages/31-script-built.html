@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Script Built Page</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.tile{background:#fff;border:1px solid #cbd5e1;border-top:5px solid #0f4c5c;border-radius:8px;padding:16px}
+.tile.warn{border-top-color:#d97706}
+.val{font-size:28px;font-weight:700;margin:8px 0 4px}
+</style></head><body>
+<div id="root"></div>
+<script>
+(function(){
+  const root = document.getElementById("root");
+  const h = document.createElement("h1");
+  h.textContent = "DOM Built Entirely by Script";
+  root.appendChild(h);
+  const sub = document.createElement("p");
+  sub.textContent = "All six station tiles below were appended synchronously via createElement.";
+  root.appendChild(sub);
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  const items = [
+    ["North Buoy", "1.4 m", "calm", false],
+    ["East Pier", "2.1 m", "rising", false],
+    ["Outer Bell", "3.8 m", "choppy", true],
+    ["Fog Horn", "Standby", "armed", false],
+    ["Lantern A", "98%", "nominal", false],
+    ["Battery B", "61%", "watch", true],
+  ];
+  for (const [name, val, state, warn] of items) {
+    const card = document.createElement("section");
+    card.className = warn ? "tile warn" : "tile";
+    const t = document.createElement("h2");
+    t.style.margin = "0"; t.style.fontSize = "16px"; t.textContent = name;
+    const v = document.createElement("div");
+    v.className = "val"; v.textContent = val;
+    const s = document.createElement("span");
+    s.textContent = "State: " + state;
+    s.style.color = warn ? "#b45309" : "#0f766e";
+    card.appendChild(t); card.appendChild(v); card.appendChild(s);
+    grid.appendChild(card);
+  }
+  root.appendChild(grid);
+})();
+</script>
+</body></html>

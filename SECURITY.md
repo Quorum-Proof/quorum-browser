@@ -1,0 +1,17 @@
+# Security and privacy in the developer preview
+
+Use this release for evaluation with sample data. Report security concerns privately to engineering@quorumproof.com with the OS, release number and expected behavior. Leave credentials, personal information, browsing data and private pages out of reports and public issues.
+
+## Scope
+
+- Web pages use Chromium sandboxing and context isolation without a toolbar preload or direct Node.js access. Site trust follows Chromium certificate decisions. Device and notification permissions are denied. File URLs, custom schemes, HTTP authentication challenges and client certificate selection are unavailable.
+- Domain rules apply to covered web requests and navigations. The optional method filter permits GET, HEAD and OPTIONS and blocks WebSockets. GET requests can change server state. This is not a network firewall. Other paths including WebRTC may fall outside request filters. The small tracker list is a partial filter.
+- Browsing history and saved workspaces can contain private paths and titles. They use a local profile file. Do not assume profile encryption. On Windows this preview keeps web storage and cookies in memory and the profile file on disk. Private tabs share temporary storage, and searches and network requests still reach their destinations. Closing a tab does not erase records kept by websites or networks.
+- Review downloads before opening them. The browser never opens a completed download for you. Operating system download origin labels have not been verified on all platforms. Compare checksums and follow local device policy.
+- The browser has no automatic update mechanism. Follow releases and update manually. Neither this preview nor its workflow results carry a third-party security certification. The separate workflow engine is experimental. Keep test runs isolated and use only authorized synthetic fixtures.
+
+## Managed pilot
+
+An operator can provision a signed grant for a specific workspace, allowed domains, expiration and pinned connector. A missing, changed, expired or stopped grant closes managed browsing. The client restricts managed private tabs and can disable exports and downloads. Managed activity stores timestamps, decisions and hashes of site origins. Common origins may be identifiable from hashes. The linked local log can detect inconsistent entries, but cannot guarantee completeness against a local administrator. The operator must retain and archive the file before its 32 MiB limit. A damaged or full log stops the session.
+
+The managed check passes one integer from 1 to 23 to the pinned connector after confirmation. The connector runs the sample stock exercise and verifies the Runtime result. The desktop client validates the returned fields and displays the job ID and hash. The example does not send open page contents to the worker or verify a production database. This policy applies inside the managed browser. It does not restrict another application, a modified build or a local administrator.

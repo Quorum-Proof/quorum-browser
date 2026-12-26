@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Flex Direction and Align</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lane{display:flex;background:#e2e8f0;padding:10px;gap:8px;min-height:110px;border:1px solid #94a3b8}
+.it{background:#0f4c5c;color:#fff;padding:10px 14px;border-radius:4px;font-weight:700}
+.it:nth-child(2){background:#0d9488;padding-top:20px;padding-bottom:20px}
+.it:nth-child(3){background:#d97706}
+h2{font-size:14px;margin:0 0 6px}
+</style></head><body>
+<h1>Flex Direction &amp; Cross-Axis Alignment</h1>
+<div class="grid">
+  <div><h2>row / align-items: flex-start</h2><div class="lane" style="align-items:flex-start"><div class="it">1</div><div class="it">2 tall</div><div class="it">3</div></div></div>
+  <div><h2>row-reverse / align-items: center</h2><div class="lane" style="flex-direction:row-reverse;align-items:center"><div class="it">1</div><div class="it">2 tall</div><div class="it">3</div></div></div>
+  <div><h2>row / align-items: stretch + align-self</h2><div class="lane" style="align-items:stretch"><div class="it">Stretch</div><div class="it" style="align-self:flex-end">self:end</div><div class="it" style="align-self:center">self:center</div></div></div>
+  <div><h2>column / align-items: flex-end</h2><div class="lane" style="flex-direction:column;align-items:flex-end"><div class="it">Top</div><div class="it" style="padding:8px 14px">Mid</div><div class="it">Bottom</div></div></div>
+</div>
+</body></html>

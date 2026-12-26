@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tables with Spans</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:24px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid #94a3b8;padding:8px 10px;text-align:left}
+th{background:#12263a;color:#fff}
+tfoot td{background:#e2e8f0;font-weight:700}
+caption{caption-side:top;font-weight:700;margin-bottom:8px;text-align:left}
+.sep{border-collapse:separate;border-spacing:6px}
+.sep td{background:#f1f5f9;border:2px solid #0f4c5c;border-radius:4px;text-align:center}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>Tables with Colspan &amp; Rowspan</h1>
+<div class="wrap">
+  <table><caption>Seasonal Harbor Output (border-collapse)</caption>
+    <thead><tr><th rowspan="2">Dock</th><th colspan="2">Tonnage</th><th rowspan="2" class="num">Total</th></tr>
+    <tr><th class="num">Spring</th><th class="num">Autumn</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">North Pier</td><td class="num">140</td><td class="num">195</td><td class="num">335</td></tr>
+      <tr><td class="num">88</td><td class="num">112</td><td class="num">200</td></tr>
+      <tr><td>East Slip</td><td colspan="2" style="text-align:center;background:#fef3c7">Combined: 410</td><td class="num">410</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="3">Grand Total</td><td class="num">945</td></tr></tfoot>
+  </table>
+  <table class="sep"><caption>border-collapse: separate; border-spacing: 6px</caption>
+    <tr><td colspan="2">Span 2 cols</td><td>C</td></tr>
+    <tr><td rowspan="2">Span 2 rows</td><td>E</td><td>F</td></tr>
+    <tr><td>H</td><td>I</td></tr>
+  </table>
+</div>
+</body></html>

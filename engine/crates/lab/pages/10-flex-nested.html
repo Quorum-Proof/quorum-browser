@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nested Flexbox</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+body{padding:0;display:flex;flex-direction:column;height:100vh}
+header{background:#12263a;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+nav{display:flex;gap:16px;font-size:14px}
+.shell{flex:1;display:flex;min-height:0}
+aside{width:210px;background:#e2e8f0;padding:16px;display:flex;flex-direction:column;gap:8px}
+aside div{background:#fff;padding:8px 10px;border-radius:4px;border-left:3px solid #0f4c5c}
+main{flex:1;padding:20px;display:flex;flex-direction:column;gap:16px}
+.cards{display:flex;gap:16px;flex:1}
+.card{flex:1;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:16px;display:flex;flex-direction:column;justify-content:space-between}
+.btn{background:#0f4c5c;color:#fff;padding:8px 12px;text-align:center;border-radius:4px;font-size:13px}
+footer{background:#cbd5e1;padding:10px 20px;font-size:13px;display:flex;justify-content:space-between}
+</style></head><body>
+<header><strong>Nested Flex Workspace</strong><nav><span>Overview</span><span>Reports</span><span>Archive</span></nav></header>
+<div class="shell">
+  <aside><div>North Dock</div><div>South Slip</div><div>Repair Bay</div><div>Supply Shed</div></aside>
+  <main>
+    <div class="cards">
+      <div class="card"><div><h2 style="margin-top:0">Short Note</h2><p>Equal height card with pinned bottom action bar.</p></div><div class="btn">Inspect</div></div>
+      <div class="card"><div><h2 style="margin-top:0">Medium Summary</h2><p>Multiple sentences test vertical flex distribution across sibling cards without manual pixel heights.</p><p>Second paragraph remains cleanly balanced.</p></div><div class="btn">Open Log</div></div>
+      <div class="card"><div><h2 style="margin-top:0">Gauge Readout</h2><p style="font-size:36px;font-weight:700;color:#0f4c5c;margin:12px 0">42.8 kn</p></div><div class="btn">Calibrate</div></div>
+    </div>
+  </main>
+</div>
+<footer><span>Status: Ready</span><span>Harbor Unit 04</span></footer>
+</body></html>

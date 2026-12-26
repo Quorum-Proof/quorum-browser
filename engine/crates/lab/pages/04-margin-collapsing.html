@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Margin Collapsing</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+.panel{background:#e2e8f0;padding:1px 12px;border:1px solid #94a3b8}
+.panel-np{background:#dbeafe;margin-top:24px}
+.blk{background:#0f766e;color:#fff;padding:10px;font-size:13px}
+.m20{margin:20px 0}
+.m40{margin:40px 0}
+.empty{margin:30px 0;background:#f43f5e}
+.sep{border-top:2px solid #334155;padding-top:1px;background:#fef3c7}
+</style></head><body>
+<h1>Margin Collapsing</h1>
+<div class="col">
+  <div><h2 style="font-size:15px">Adjacent Siblings (max = 40px)</h2>
+    <div class="panel"><div class="blk m20">margin-bottom: 20px</div><div class="blk m40">margin-top: 40px</div><div class="blk m20">margin-bottom: 20px</div></div>
+  </div>
+  <div><h2 style="font-size:15px">Empty Block Self-Collapse</h2>
+    <div class="panel"><div class="blk m20">Above (20px)</div><div class="empty"></div><div class="blk m20">Below (20px)</div></div>
+  </div>
+  <div><h2 style="font-size:15px">Border Prevents Collapse</h2>
+    <div class="sep"><div class="blk m20">Inside bordered box (20px)</div></div>
+    <div class="panel-np"><div class="blk" style="margin-top:24px;margin-bottom:0">No border/padding parent</div></div>
+  </div>
+</div>
+</body></html>

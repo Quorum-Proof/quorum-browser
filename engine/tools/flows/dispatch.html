@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dispatch | Field Supply</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f6;color:#122335;font-family:Arial,sans-serif;font-size:19px}
+header{height:80px;border-bottom:2px solid #dae4eb;background:white;padding:0 5%;display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:24px;font-weight:bold;display:flex;align-items:center}.mark{display:inline-block;width:30px;height:30px;background:#12624e;border:6px solid #0b342c;margin-right:12px;border-radius:8px}
+small,.code{font-family:monospace;font-size:16px;letter-spacing:1px;color:#3e5965}
+main{max-width:1140px;width:91%;margin:34px auto 0}h1{font-size:40px;letter-spacing:-1px;margin:0 0 26px}
+.boxes{display:flex;gap:24px}section{background:white;border:2px solid #d2dfe6;border-radius:18px;padding:32px;width:55%}
+section+section{width:45%;background:#102e31;border-color:#102e31;color:white}
+h2{font-size:24px;margin:0 0 25px}label{display:block;font-weight:bold;margin-bottom:8px}
+.pair{display:flex;gap:20px}.half{width:50%}input,select,button{font:20px Arial,sans-serif;border:2px solid #9db3c0;border-radius:8px;color:#122335;background:#fff;width:100%;height:54px;padding:10px 16px}
+input:focus,select:focus,button:focus{border-color:#2374a0}#review{width:23px;height:23px;vertical-align:middle;margin:0 12px 2px 0}
+.verify{font-weight:normal;font-size:19px;margin:28px 0}
+button{background:#135744;color:white;border:2px solid #135744;font-weight:bold;height:58px}
+#note{font-size:18px;margin:19px 0 0;color:#405664}.stock{color:#a5d9ce;font-size:17px;font-family:monospace;letter-spacing:1px}
+#balance{font-size:106px;font-weight:bold;line-height:1.12;letter-spacing:-5px;margin-top:10px}
+.measure{font-size:22px;color:#d5e5e8}.line{display:flex;justify-content:space-between;padding:14px 0;border-top:1px solid #456064}
+.detail{margin-top:26px}.line b{color:#7ef3c5}footer{color:#426072;font-size:16px;margin-top:24px}
+@media(max-width:800px){header{height:62px}.brand{font-size:19px}.code{display:none}main{margin:18px auto}h1{font-size:26px;margin-bottom:15px}section,section+section{padding:18px;width:100%}.boxes{display:block}section+section{margin-top:14px}h2{font-size:20px;margin-bottom:17px}body,.verify{font-size:16px}input,select,button{font-size:16px;height:46px}.verify{margin:16px 0}#note{margin-top:12px;font-size:16px}#balance{font-size:58px}.measure{font-size:17px}.detail{margin-top:12px}.line{padding:9px 0}}
+</style></head><body>
+<header><div class="brand"><span class="mark"></span>Field Supply</div><span class="code">WORK ORDER &nbsp; FS-104</span><small>Test site</small></header>
+<main><h1>Reserve field kits</h1>
+<div class="boxes"><section><h2>Dispatch request</h2>
+<div class="pair"><div class="half"><label for="unit">Kits</label><input id="unit" value="1" maxlength="2" inputmode="numeric"></div>
+<div class="half"><label for="bay">Pickup dock</label><select id="bay"><option>West</option><option>East</option><option>North</option></select></div></div>
+<label class="verify"><input type="checkbox" id="review">I checked the packing list</label>
+<button id="reserve">Reserve kits</button><p id="note" role="status">No inventory has moved.</p>
+</section><section><div class="stock">STOCK ROOM &nbsp; 04</div>
+<div id="balance">24</div><div class="measure">kits available</div>
+<div class="detail"><div class="line">Opening stock<b>24</b></div><div class="line">Reserved<b id="reserved">0</b></div><div class="line">Pickup dock<b id="dock">Pending</b></div></div>
+</section></div>
+<footer>Local exercise. No inventory or account is connected.</footer></main>
+<script>
+const field=id=>document.getElementById(id), loss=0;
+field('reserve').addEventListener('click',()=>{
+ const n=Number(field('unit').value);
+ if(!Number.isInteger(n)||n<1||n>23||!field('review').checked){
+  field('note').textContent='Check quantity and packing list.';return
+ }
+ const bay=field('bay').value;
+ field('note').textContent='Checking stock...';
+ setTimeout(()=>{
+  field('reserved').textContent=String(n);
+  field('dock').textContent=bay;
+  field('balance').textContent=String(24-n-loss);
+  field('note').textContent='Kits reserved for pickup.';
+ },70)
+});
+</script></body></html>

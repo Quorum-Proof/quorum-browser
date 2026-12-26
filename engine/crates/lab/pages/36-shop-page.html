@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shop Page</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+body{padding:0}
+header{background:#1c3028;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+.wrap{display:grid;grid-template-columns:1fr 260px;gap:22px;padding:20px 24px}
+.chips{display:flex;gap:8px;margin-bottom:14px}
+.chip{background:#fff;border:1px solid #cbd5e1;padding:5px 12px;border-radius:999px;font-size:13px}
+.chip.on{background:#1c3028;color:#fff;border-color:#1c3028}
+.products{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.item{background:#fff;border:1px solid #d6d3d1;border-radius:8px;overflow:hidden}
+.item img{width:100%;height:128px;object-fit:cover;display:block}
+.meta{padding:12px}
+.price{font-weight:700;color:#1c3028;font-size:17px}
+.cart{background:#fff;border:1px solid #d6d3d1;border-radius:8px;padding:16px;align-self:start}
+.btn{background:#b48942;color:#fff;border:0;border-radius:6px;padding:9px 12px;width:100%;font-weight:700;margin-top:12px}
+</style></head><body>
+<header><strong>Cedar &amp; Brass Workshop</strong><span>Cart: 2 items — $114.00</span></header>
+<div class="wrap">
+  <div>
+    <div class="chips"><span class="chip on">All Goods</span><span class="chip">Desk</span><span class="chip">Field</span><span class="chip">Kitchen</span></div>
+    <div class="products">
+      <div class="item"><img src="/assets/product-lamp.svg" alt="Desk Lamp"><div class="meta"><strong>Green Shade Lamp</strong><div class="price">$86.00</div></div></div>
+      <div class="item"><img src="/assets/product-compass.svg" alt="Compass"><div class="meta"><strong>Brass Compass</strong><div class="price">$42.00</div></div></div>
+      <div class="item"><img src="/assets/product-journal.svg" alt="Journal"><div class="meta"><strong>Linen Field Journal</strong><div class="price">$28.00</div></div></div>
+      <div class="item"><img src="/assets/product-kettle.svg" alt="Kettle"><div class="meta"><strong>Copper Kettle</strong><div class="price">$95.00</div></div></div>
+      <div class="item"><img src="/assets/product-clock.svg" alt="Clock"><div class="meta"><strong>Walnut Desk Clock</strong><div class="price">$64.00</div></div></div>
+      <div class="item"><img src="/assets/product-tray.svg" alt="Tray"><div class="meta"><strong>Oak Catchall Tray</strong><div class="price">$34.00</div></div></div>
+    </div>
+  </div>
+  <aside class="cart"><h2 style="margin-top:0;font-size:17px">Order Summary</h2>
+    <p style="display:flex;justify-content:space-between"><span>Green Shade Lamp</span><span>$86</span></p>
+    <p style="display:flex;justify-content:space-between"><span>Linen Journal</span><span>$28</span></p>
+    <hr><p style="display:flex;justify-content:space-between;font-weight:700"><span>Total</span><span>$114.00</span></p>
+    <button class="btn">Review Order</button>
+  </aside>
+</div>
+</body></html>

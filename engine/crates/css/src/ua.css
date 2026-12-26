@@ -1,0 +1,302 @@
+/* Anvil built-in HTML User Agent stylesheet */
+
+head, title, meta, link, style, script, noscript, template, base, param, source, track, area, datalist, [hidden] {
+  display: none;
+}
+
+html, body, div, section, article, aside, nav, main, header, footer, hgroup, address, search,
+p, blockquote, figure, figcaption, hr, pre, ul, ol, dl, dt, dd, form, fieldset, legend,
+details, summary, dialog, center, menu, dir, listing, plaintext, xmp {
+  display: block;
+}
+
+body {
+  margin: 8px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  display: block;
+  font-weight: 700;
+}
+
+h1 { font-size: 2em; margin-top: 0.67em; margin-bottom: 0.67em; }
+h2 { font-size: 1.5em; margin-top: 0.83em; margin-bottom: 0.83em; }
+h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em; }
+h4 { font-size: 1em; margin-top: 1.33em; margin-bottom: 1.33em; }
+h5 { font-size: 0.83em; margin-top: 1.67em; margin-bottom: 1.67em; }
+h6 { font-size: 0.67em; margin-top: 2.33em; margin-bottom: 2.33em; }
+
+p {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+blockquote, figure {
+  margin: 1em 40px;
+}
+
+pre, listing, plaintext, xmp {
+  font-family: monospace;
+  white-space: pre;
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+code, kbd, samp, tt {
+  font-family: monospace;
+}
+
+b, strong {
+  font-weight: 700;
+}
+
+i, em, cite, dfn, var, address {
+  font-style: italic;
+}
+
+u, ins {
+  text-decoration: underline;
+}
+
+s, strike, del {
+  text-decoration: line-through;
+}
+
+small {
+  font-size: 0.8333em;
+}
+
+big {
+  font-size: 1.1667em;
+}
+
+sub {
+  vertical-align: sub;
+  font-size: 0.8333em;
+}
+
+sup {
+  vertical-align: super;
+  font-size: 0.8333em;
+}
+
+mark {
+  background-color: #ffff00;
+  color: #000000;
+}
+
+abbr[title] {
+  text-decoration: underline;
+}
+
+a[href] {
+  color: #0000ee;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+nobr {
+  white-space: nowrap;
+}
+
+center {
+  text-align: center;
+}
+
+center table,
+[align="center"] table,
+[align="middle"] table,
+[align="left"] table,
+[align="right"] table {
+  text-align: start;
+}
+
+hr {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  margin-left: auto;
+  margin-right: auto;
+  border-style: inset;
+  border-width: 1px;
+  color: #808080;
+}
+
+ul, menu, dir {
+  list-style-type: disc;
+  margin-top: 1em;
+  margin-bottom: 1em;
+  padding-left: 40px;
+}
+
+ol {
+  list-style-type: decimal;
+  margin-top: 1em;
+  margin-bottom: 1em;
+  padding-left: 40px;
+}
+
+li {
+  display: list-item;
+}
+
+ul ul, ol ul {
+  list-style-type: circle;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+ul ul ul, ol ul ul, ul ol ul, ol ol ul {
+  list-style-type: square;
+}
+
+ol ol, ul ol {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+dl {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+dd {
+  margin-left: 40px;
+}
+
+table {
+  display: table;
+  border-collapse: separate;
+  border-spacing: 2px;
+  box-sizing: border-box;
+  text-indent: 0;
+}
+
+caption {
+  display: table-caption;
+  text-align: center;
+}
+
+colgroup {
+  display: table-column-group;
+}
+
+col {
+  display: table-column;
+}
+
+thead {
+  display: table-header-group;
+  vertical-align: middle;
+}
+
+tbody {
+  display: table-row-group;
+  vertical-align: middle;
+}
+
+tfoot {
+  display: table-footer-group;
+  vertical-align: middle;
+}
+
+tr {
+  display: table-row;
+  vertical-align: inherit;
+}
+
+td, th {
+  display: table-cell;
+  vertical-align: inherit;
+  padding: 1px;
+}
+
+th {
+  font-weight: 700;
+  text-align: center;
+}
+
+fieldset {
+  margin-left: 2px;
+  margin-right: 2px;
+  padding: 0.35em 0.75em 0.625em;
+  border: 2px groove #c0c0c0;
+}
+
+legend {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+button, input, select, textarea {
+  display: inline-block;
+  box-sizing: border-box;
+  font-family: sans-serif;
+  font-size: 13.3333px;
+  color: #000000;
+}
+
+input[type="hidden"] {
+  display: none;
+}
+
+input, textarea {
+  border: 1px solid #767676;
+  background-color: #ffffff;
+  padding: 2px 4px;
+}
+
+input[type="checkbox"], input[type="radio"], input[type="range"] {
+  border: none;
+  padding: 0;
+  margin: 3px 3px 3px 4px;
+}
+
+input[type="range"] {
+  margin: 2px;
+}
+
+textarea {
+  white-space: pre-wrap;
+}
+
+select {
+  border: 1px solid #767676;
+  background-color: #ffffff;
+}
+
+button, input[type="button"], input[type="submit"], input[type="reset"] {
+  text-align: center;
+  cursor: default;
+  padding: 2px 6px;
+  border: 1px solid #767676;
+  background-color: #efefef;
+  border-radius: 2px;
+}
+
+iframe {
+  border: 2px inset #767676;
+}
+
+dialog {
+  position: absolute;
+  border: 1px solid #000000;
+  padding: 1em;
+  background-color: #ffffff;
+  color: #000000;
+}
+
+dialog:not([open]) {
+  display: none;
+}
+
+[dir="rtl"] {
+  direction: rtl;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #757575;
+}

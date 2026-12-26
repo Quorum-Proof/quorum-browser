@@ -1,0 +1,13 @@
+Quorum Browser
+Copyright 2026 QuorumProof
+
+Original code, including the Anvil workflow engine, is available under the
+Apache License, Version 2.0. Third-party components keep their own licenses.
+The QuorumProof name, shield and Proof character identify the official build.
+No rights to suggest sponsorship, endorsement or affiliation are granted.
+Please distinguish modified builds with your own branding.
+
+Electron and Chromium distribution notices are included with the packaged
+application. See app/assets/OFL-*.txt for the Archivo Black and Nunito Sans
+font licenses, and engine/crates/text for DejaVu Sans and Roboto Slab notices.
+The source tree pins dependency versions in package-lock.json and Cargo.lock.

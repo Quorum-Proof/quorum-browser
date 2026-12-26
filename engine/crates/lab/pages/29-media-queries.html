@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Media Queries</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.banner{padding:20px;border-radius:8px;font-weight:700;font-size:20px;color:#fff;background:#64748b;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+.card{background:#fff;border:2px solid #cbd5e1;padding:18px;border-radius:6px}
+.narrow-only{display:none}
+@media (min-width:1000px){
+  .banner{background:#0f4c5c}
+  .banner::after{content:" — active: min-width 1000px"}
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .wide-only{border-color:#0f4c5c;background:#ecfeff}
+}
+@media (max-width:800px){
+  .banner{background:#9f1239}
+  .narrow-only{display:block}
+}
+@media (orientation:landscape){
+  .orient{border-left:8px solid #16a34a}
+}
+@media (prefers-color-scheme:light){
+  .scheme{border-left:8px solid #2563eb}
+}
+</style></head><body>
+<h1>Media Queries (1280x720)</h1>
+<div class="banner">Viewport breakpoint indicator</div>
+<div class="grid">
+  <div class="card wide-only"><strong>3-column wide layout</strong><p>Matches min-width: 1000px.</p></div>
+  <div class="card orient"><strong>Landscape orientation</strong><p>1280 &gt; 720 enables green border.</p></div>
+  <div class="card scheme"><strong>Light scheme default</strong><p>Matches prefers-color-scheme: light.</p></div>
+</div>
+<div class="card narrow-only">Should stay hidden at 1280px wide.</div>
+</body></html>

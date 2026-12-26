@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Grid Alignment and Minmax</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.c{background:#0f4c5c;color:#fff;padding:14px;border-radius:6px;text-align:center;font-weight:700}
+.align{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,110px);gap:12px;background:#e2e8f0;padding:12px;justify-items:center;align-items:center}
+.dot{background:#be123c;color:#fff;padding:10px 18px;border-radius:4px;font-weight:700}
+</style></head><body>
+<h1>Grid minmax() &amp; Alignment</h1>
+<div class="g">
+  <div class="c">Auto-fit 1</div><div class="c">Auto-fit 2</div><div class="c">Auto-fit 3</div><div class="c">Auto-fit 4</div>
+</div>
+<div class="align">
+  <div class="dot" style="justify-self:start;align-self:start">start / start</div>
+  <div class="dot">center / center</div>
+  <div class="dot" style="justify-self:end;align-self:start">end / start</div>
+  <div class="dot" style="justify-self:stretch;text-align:center;background:#0f766e">stretch X</div>
+  <div class="dot" style="align-self:stretch;display:flex;align-items:center;background:#1d4ed8">stretch Y</div>
+  <div class="dot" style="justify-self:end;align-self:end">end / end</div>
+</div>
+</body></html>

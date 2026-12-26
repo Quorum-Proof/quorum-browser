@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Images and object-fit</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.frame{background:#e2e8f0;border:2px solid #475569;height:150px;overflow:hidden;border-radius:4px}
+.frame img{width:100%;height:100%;display:block}
+.lbl{font-size:13px;font-weight:700;margin-top:4px;text-align:center}
+.extras{display:flex;gap:20px;align-items:center;margin-top:16px;background:#fff;padding:14px;border:1px solid #cbd5e1;border-radius:6px}
+</style></head><body>
+<h1>Images &amp; object-fit</h1>
+<div class="g">
+  <div><div class="frame"><img src="/assets/landscape-sample.png" alt="landscape" style="object-fit:fill"></div><div class="lbl">fill</div></div>
+  <div><div class="frame"><img src="/assets/landscape-sample.png" alt="landscape" style="object-fit:contain"></div><div class="lbl">contain</div></div>
+  <div><div class="frame"><img src="/assets/landscape-sample.png" alt="landscape" style="object-fit:cover"></div><div class="lbl">cover</div></div>
+  <div><div class="frame"><img src="/assets/landscape-sample.png" alt="landscape" style="object-fit:none;object-position:right top"></div><div class="lbl">none (right top)</div></div>
+  <div><div class="frame"><img src="/assets/landscape-sample.png" alt="landscape" style="object-fit:scale-down"></div><div class="lbl">scale-down</div></div>
+</div>
+<div class="g">
+  <div><div class="frame"><img src="/assets/portrait-sample.png" alt="beacon" style="object-fit:fill"></div><div class="lbl">portrait fill</div></div>
+  <div><div class="frame"><img src="/assets/portrait-sample.png" alt="beacon" style="object-fit:contain"></div><div class="lbl">portrait contain</div></div>
+  <div><div class="frame"><img src="/assets/portrait-sample.png" alt="beacon" style="object-fit:cover;object-position:center 20%"></div><div class="lbl">cover top 20%</div></div>
+  <div><div class="frame"><img src="/assets/portrait-sample.png" alt="beacon" style="object-fit:none"></div><div class="lbl">portrait none</div></div>
+  <div><div class="frame"><img src="/assets/portrait-sample.png" alt="beacon" style="object-fit:scale-down"></div><div class="lbl">portrait scale-down</div></div>
+</div>
+<div class="extras">
+  <img src="/assets/lab-badge.svg" alt="badge" width="64" height="64">
+  <div><strong>SVG &amp; aspect-ratio:</strong> Vector emblem renders crisp at 64x64 beside a deliberately missing image fallback:</div>
+  <img src="/assets/does-not-exist.png" alt="Missing harbor chart placeholder" style="border:1px dashed #94a3b8;padding:8px;width:180px">
+</div>
+</body></html>

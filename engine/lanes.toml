@@ -1,0 +1,72 @@
+# Browser lane definitions for Anvil.
+# Lower rank is tried first. Commands are argv arrays (never passed through a shell).
+# Supported placeholders: {url}, {out}, {want}, {tmp}, {profile}.
+
+[[lane]]
+name = "anvil"
+command = ["anvil", "{want}", "-o", "{out}", "{url}"]
+wants = ["html", "text", "markdown", "screenshot"]
+enabled = true
+trusted_with_logins = false
+rank = 1.0
+
+# The next three are unaudited programs and start without our sandbox around them, so they are off.
+[[lane]]
+name = "blood-browser"
+command = ["blood-browser", "html", "{url}"]
+wants = ["html"]
+enabled = false
+trusted_with_logins = false
+rank = 2.0
+
+[[lane]]
+name = "obscura"
+command = ["obscura", "fetch", "--dump", "html", "{url}"]
+wants = ["html"]
+enabled = false
+trusted_with_logins = false
+rank = 3.0
+
+[[lane]]
+name = "lightpanda"
+command = ["lightpanda", "fetch", "--dump", "html", "--wait-until", "networkidle", "--wait-ms", "5000", "{url}"]
+wants = ["html"]
+enabled = false
+trusted_with_logins = false
+rank = 4.0
+
+[[lane]]
+name = "chrome"
+command = [
+    "google-chrome",
+    "--headless",
+    "--dump-dom",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-gpu",
+    "--user-data-dir={profile}",
+    "{url}",
+]
+wants = ["html"]
+enabled = true
+trusted_with_logins = true
+rank = 100.0
+
+[[lane]]
+name = "chrome-screenshot"
+command = [
+    "google-chrome",
+    "--headless",
+    "--screenshot={out}",
+    "--window-size=1280,720",
+    "--hide-scrollbars",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-gpu",
+    "--user-data-dir={profile}",
+    "{url}",
+]
+wants = ["screenshot"]
+enabled = true
+trusted_with_logins = true
+rank = 100.0

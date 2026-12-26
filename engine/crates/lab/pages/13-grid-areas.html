@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Grid Template Areas</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+body{padding:16px}
+.layout{display:grid;height:660px;gap:12px;
+  grid-template-columns:220px 1fr 240px;
+  grid-template-rows:72px 1fr 64px;
+  grid-template-areas:
+    "hdr hdr hdr"
+    "nav main side"
+    "ftr ftr ftr";}
+.layout>div{border-radius:6px;padding:14px;color:#fff;font-weight:700}
+.hdr{grid-area:hdr;background:#12263a;display:flex;align-items:center;justify-content:space-between}
+.nav{grid-area:nav;background:#0f4c5c}
+.main{grid-area:main;background:#ffffff;color:#1e293b!important;border:1px solid #cbd5e1;font-weight:400!important}
+.side{grid-area:side;background:#b45309}
+.ftr{grid-area:ftr;background:#334155;display:flex;align-items:center}
+</style></head><body>
+<div class="layout">
+  <div class="hdr"><span>Named Grid Areas</span><span style="font-size:13px;font-weight:400">hdr / nav / main / side / ftr</span></div>
+  <div class="nav">Navigation Area<br><small>220px fixed column</small></div>
+  <div class="main"><h2 style="margin-top:0">Primary Content</h2><p>Each region places itself via <code>grid-area</code> without numeric line coordinates. The footer spans all three columns automatically.</p></div>
+  <div class="side">Aside Area<br><small>240px fixed column</small></div>
+  <div class="ftr">Footer spans full width</div>
+</div>
+</body></html>

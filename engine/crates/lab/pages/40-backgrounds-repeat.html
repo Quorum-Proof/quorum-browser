@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Backgrounds and Repeat</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.b{height:170px;border:2px solid #475569;border-radius:8px;padding:10px;box-sizing:border-box;font-weight:700;background-color:#e2e8f0}
+.lbl{background:rgba(255,255,255,.85);display:inline-block;padding:2px 8px;border-radius:4px;font-size:13px}
+</style></head><body>
+<h1>Background Repeat, Position &amp; Size</h1>
+<div class="g">
+  <div class="b" style="background-image:url(/assets/tile-pattern.svg);background-repeat:repeat"><span class="lbl">repeat</span></div>
+  <div class="b" style="background-image:url(/assets/tile-pattern.svg);background-repeat:repeat-x;background-position:center"><span class="lbl">repeat-x center</span></div>
+  <div class="b" style="background-image:url(/assets/tile-pattern.svg);background-repeat:repeat-y;background-position:right top"><span class="lbl">repeat-y right top</span></div>
+  <div class="b" style="background-image:url(/assets/landscape-sample.png);background-size:cover;background-position:center"><span class="lbl">cover center</span></div>
+  <div class="b" style="background-image:url(/assets/landscape-sample.png);background-size:contain;background-repeat:no-repeat;background-position:center"><span class="lbl">contain no-repeat</span></div>
+  <div class="b" style="background-image:url(/assets/lab-badge.svg),linear-gradient(135deg,#dbeafe,#fef3c7);background-repeat:no-repeat;background-position:center;background-size:72px 72px,cover"><span class="lbl">multi-layer</span></div>
+</div>
+</body></html>

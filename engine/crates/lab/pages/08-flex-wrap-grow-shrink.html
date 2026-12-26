@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Flex Wrap Grow Shrink</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.row{display:flex;gap:8px;background:#e2e8f0;padding:10px;margin-bottom:16px;border:1px solid #94a3b8}
+.b{background:#1e40af;color:#fff;padding:12px;text-align:center;font-weight:700;border-radius:4px}
+.w{width:210px;background:#0f766e}
+.label{font-size:13px;font-weight:700;margin:0 0 4px;color:#334155}
+</style></head><body>
+<h1>Flex Wrap, Grow &amp; Shrink</h1>
+<p class="label">flex-grow: 1 / 2 / 1</p>
+<div class="row">
+  <div class="b" style="flex:1">grow 1</div>
+  <div class="b" style="flex:2;background:#0369a1">grow 2</div>
+  <div class="b" style="flex:1">grow 1</div>
+</div>
+<p class="label">flex-wrap: wrap (fixed 210px cards in 1232px container)</p>
+<div class="row" style="flex-wrap:wrap">
+  <div class="b w">Card 1</div><div class="b w">Card 2</div><div class="b w">Card 3</div>
+  <div class="b w">Card 4</div><div class="b w">Card 5</div><div class="b w">Card 6</div>
+  <div class="b w">Card 7</div><div class="b w">Card 8</div>
+</div>
+<p class="label">flex-shrink: 0 vs 1 vs 3 (basis 450px each)</p>
+<div class="row" style="width:900px">
+  <div class="b" style="flex:0 0 450px;background:#b45309">shrink: 0 (450px)</div>
+  <div class="b" style="flex:0 1 450px;background:#be123c">shrink: 1</div>
+  <div class="b" style="flex:0 3 450px;background:#6d28d9">shrink: 3</div>
+</div>
+</body></html>

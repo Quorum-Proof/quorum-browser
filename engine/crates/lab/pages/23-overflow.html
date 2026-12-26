@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Overflow</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-bottom:28px}
+.box{height:120px;background:#fff;border:2px solid #0f4c5c;padding:10px;box-sizing:border-box}
+.ell{width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fef3c7;padding:10px;border:1px solid #d97706}
+.pre{width:420px;white-space:pre;overflow-x:auto;background:#e2e8f0;padding:10px;font-family:Liberation Mono,monospace;font-size:13px}
+</style></head><body>
+<h1>Overflow, Scroll &amp; Text Clipping</h1>
+<div class="g">
+  <div class="box" style="overflow:visible"><strong>visible:</strong> Overflow spills past the box border cleanly. Extra words extend below the frame so clipping behavior is obvious immediately. Extra line one. Extra line two.</div>
+  <div class="box" style="overflow:hidden"><strong>hidden:</strong> Overflow is clipped cleanly at the padding edge. Extra words are not visible outside the border. Extra line one. Extra line two. Extra line three.</div>
+  <div class="box" style="overflow:scroll"><strong>scroll:</strong> Always shows scrollbars on both axes for long content that exceeds height and width limits. Extra line one. Extra line two.</div>
+  <div class="box" style="overflow:auto"><strong>auto:</strong> Displays a vertical scrollbar only because content height exceeds 120px. Extra line one. Extra line two. Extra line three. Extra line four.</div>
+</div>
+<h2 style="font-size:15px;margin-top:44px">text-overflow: ellipsis</h2>
+<div class="ell">Long harbor weather advisory line that must truncate cleanly with an ellipsis inside 340px.</div>
+<h2 style="font-size:15px;margin-top:16px">white-space: pre with overflow-x: auto</h2>
+<div class="pre">station=NORTH_PIER   tide=rising   wind=14kt_NW   barometer=1018.4hPa   visibility=8.5nm</div>
+</body></html>

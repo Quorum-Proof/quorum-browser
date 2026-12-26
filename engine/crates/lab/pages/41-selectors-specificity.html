@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Selectors and Specificity</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.list li{padding:8px 12px;margin:4px 0;background:#fff;border:1px solid #cbd5e1;list-style:none}
+.list li:nth-child(odd){background:#f1f5f9}
+.list li[data-kind="priority"]{border-left:6px solid #be123c;font-weight:700}
+.list li:not(.dim){color:#0f4c5c}
+#winner{color:#166534}
+.lose{color:#dc2626}
+.imp{color:#7c3aed!important}
+.direct > span{background:#fde68a;padding:2px 6px}
+h2 + p{border-left:4px solid #0284c7;padding-left:10px}
+</style></head><body>
+<h1>Selectors &amp; Specificity</h1>
+<ul class="list">
+  <li>First odd item</li>
+  <li data-kind="priority">Attribute selector priority</li>
+  <li class="dim">Excluded from :not(.dim)</li>
+  <li id="winner" class="lose">ID beats class (#winner)</li>
+  <li id="x" class="imp">!important overrides normal</li>
+</ul>
+<div class="direct"><span>Direct child matched</span></div>
+<h2>Adjacent Heading</h2><p>Paragraph matched by <code>h2 + p</code>.</p>
+</body></html>

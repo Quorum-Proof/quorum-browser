@@ -1,0 +1,10 @@
+[package]
+name = "anvil-layout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+anvil-dom.workspace = true
+anvil-text.workspace = true

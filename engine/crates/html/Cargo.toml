@@ -1,0 +1,12 @@
+[package]
+name = "anvil-html"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+anvil-dom.workspace = true
+html5ever = "0.40"
+encoding_rs = "0.8"
+roxmltree = "0.21"

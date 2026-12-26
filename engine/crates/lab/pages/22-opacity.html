@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Opacity and Alpha</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.strip{display:flex;gap:14px;background:repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1 10px,#f8fafc 10px,#f8fafc 20px);padding:20px;border-radius:8px;margin-bottom:20px}
+.sw{flex:1;height:110px;background:#be123c;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.parent{position:relative;height:170px;background:#f8fafc;border:1px solid #94a3b8;padding:16px}
+.grp{position:relative;opacity:0.55;display:inline-block;margin-right:40px}
+.gbox{width:160px;height:100px;background:#0f4c5c;color:#fff;padding:10px;font-weight:700}
+.gbox.over{position:absolute;left:50px;top:35px;background:#d97706}
+</style></head><body>
+<h1>Opacity &amp; Alpha Compositing</h1>
+<div class="strip">
+  <div class="sw" style="opacity:1">1.0</div>
+  <div class="sw" style="opacity:0.75">0.75</div>
+  <div class="sw" style="opacity:0.5">0.5</div>
+  <div class="sw" style="opacity:0.25">0.25</div>
+  <div class="sw" style="background:rgba(190,18,60,0.45);color:#fff">rgba(.45)</div>
+  <div class="sw" style="background:hsla(210,80%,40%,0.55)">hsla(.55)</div>
+</div>
+<div class="parent">
+  <div class="grp"><div class="gbox">Group opacity 0.55</div><div class="gbox over">Blended together</div></div>
+  <div style="display:inline-block;position:relative;vertical-align:top">
+    <div class="gbox" style="background:rgba(15,76,92,0.55)">Separate alpha</div>
+    <div class="gbox over" style="background:rgba(217,119,6,0.55)">Overlap doubles</div>
+  </div>
+</div>
+</body></html>

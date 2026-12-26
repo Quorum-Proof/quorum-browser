@@ -1,0 +1,17 @@
+[package]
+name = "anvil-paint"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-css.workspace = true
+anvil-types.workspace = true
+anvil-dom.workspace = true
+anvil-text.workspace = true
+anvil-image.workspace = true
+anvil-layout.workspace = true
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+
+[dev-dependencies]
+png = "0.18"

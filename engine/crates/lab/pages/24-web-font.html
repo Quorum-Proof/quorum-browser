@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Web Font</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+@font-face{font-family:"AnvilBlocks";src:url("/assets/anvil-blocks.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+.sample-custom{font-family:"AnvilBlocks",sans-serif;font-size:52px;letter-spacing:0.06em;color:#0f4c5c;background:#fff;border:2px solid #0f4c5c;padding:24px;border-radius:8px;margin-bottom:18px}
+.sample-fallback{font-family:Liberation Sans,DejaVu Sans,sans-serif;font-size:52px;letter-spacing:0.06em;color:#475569;background:#f1f5f9;border:2px dashed #94a3b8;padding:24px;border-radius:8px}
+.tag{font-size:13px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px}
+</style></head><body>
+<h1>Local @font-face Web Font</h1>
+<div class="tag">Custom TrueType (AnvilBlocks geometric glyphs)</div>
+<div class="sample-custom">ANVIL LAB 0123456789<br>AEIOU bcdfg</div>
+<div class="tag">System Fallback Sans-Serif</div>
+<div class="sample-fallback">ANVIL LAB 0123456789<br>AEIOU bcdfg</div>
+</body></html>

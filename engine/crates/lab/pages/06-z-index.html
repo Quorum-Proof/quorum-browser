@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Z-Index and Stacking</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.row{display:flex;gap:48px;align-items:flex-start}
+.arena{position:relative;width:360px;height:280px;background:#eef2f6;border:1px solid #cbd5e1}
+.box{position:absolute;width:150px;height:120px;padding:10px;color:#fff;font-weight:700;box-sizing:border-box;border:2px solid rgba(0,0,0,.2)}
+.ctx{position:relative;z-index:1;width:240px;height:190px;background:#fff;border:2px solid #475569;margin:20px;padding:8px}
+.ctx2{position:relative;z-index:2;width:200px;height:90px;background:#0f766e;color:#fff;margin:-90px 0 0 110px;padding:10px;font-weight:700}
+</style></head><body>
+<h1>Z-Index &amp; Stacking Contexts</h1>
+<div class="row">
+  <div><h2>Sibling z-index</h2>
+    <div class="arena">
+      <div class="box" style="left:24px;top:24px;background:#dc2626;z-index:1">z-index: 1</div>
+      <div class="box" style="left:80px;top:70px;background:#2563eb;z-index:3">z-index: 3 (top)</div>
+      <div class="box" style="left:140px;top:120px;background:#16a34a;z-index:2">z-index: 2</div>
+      <div class="box" style="left:185px;top:36px;background:#7c3aed;z-index:0">z-index: 0</div>
+    </div>
+  </div>
+  <div><h2>Isolated Stacking Context</h2>
+    <div class="arena" style="width:420px">
+      <div class="ctx">Parent z-index: 1
+        <div class="box" style="left:18px;top:40px;background:#d97706;z-index:999;width:180px;height:100px">Child z:999 trapped below teal z:2</div>
+      </div>
+      <div class="ctx2">Sibling z-index: 2 wins</div>
+    </div>
+  </div>
+</div>
+</body></html>

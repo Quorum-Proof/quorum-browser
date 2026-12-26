@@ -1,0 +1,14 @@
+node_modules/
+artifacts/
+dist/
+out/
+target/
+.DS_Store
+*.log
+.env*
+*.pem
+*.p12
+*.pfx
+*.keychain*
+*.key
+**/__pycache__/

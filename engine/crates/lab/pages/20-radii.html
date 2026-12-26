@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Border Radii</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:16px}
+.r{height:130px;background:#0f4c5c;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;border:4px solid #f59e0b;box-sizing:border-box}
+.clip{overflow:hidden;position:relative;background:#fff;color:#12263a;padding:0}
+.clip>div{position:absolute;top:0;left:0;right:0;height:44px;background:#be123c;color:#fff;line-height:44px;text-align:center}
+</style></head><body>
+<h1>Border Radii &amp; Clipping</h1>
+<div class="g">
+  <div class="r" style="border-radius:16px">16px uniform</div>
+  <div class="r" style="border-radius:40px 8px 40px 8px">40px 8px</div>
+  <div class="r" style="border-radius:50% / 25%">Elliptical 50%/25%</div>
+  <div class="r" style="border-radius:999px;height:68px;align-self:center">Pill 999px</div>
+  <div class="r" style="width:130px;height:130px;border-radius:50%;justify-self:center">Circle 50%</div>
+  <div class="r clip" style="border-radius:28px"><div>Clipped Header</div><span style="margin-top:34px">overflow:hidden</span></div>
+  <div class="r" style="border-radius:0 60px 0 0">Top-right 60px</div>
+  <div class="r" style="border-radius:24px 60px 12px 48px / 48px 18px 40px 14px">8-value slash</div>
+</div>
+</body></html>

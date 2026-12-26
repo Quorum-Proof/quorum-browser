@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dynamic Table Sort</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #cbd5e1}
+th,td{padding:10px 14px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#12263a;color:#fff}
+tbody tr:nth-child(even){background:#f8fafc}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{background:#e2e8f0;font-weight:700}
+</style></head><body>
+<h1>Script-Sorted Data Table</h1>
+<table id="tbl">
+  <thead><tr><th>Station</th><th>Sector</th><th class="num">Depth (m)</th><th class="num">Clearance</th></tr></thead>
+  <tbody id="tb"></tbody>
+  <tfoot><tr><td colspan="2">Summary</td><td class="num" id="avg">-</td><td class="num" id="cnt">-</td></tr></tfoot>
+</table>
+<script>
+const rows = [
+  { s: "West Cove", sec: "A", d: 6.4, c: "Open" },
+  { s: "North Pier", sec: "B", d: 9.2, c: "Open" },
+  { s: "East Slip", sec: "A", d: 4.8, c: "Shallow" },
+  { s: "Outer Bell", sec: "C", d: 14.5, c: "Open" },
+  { s: "South Jetty", sec: "B", d: 7.1, c: "Open" },
+];
+rows.sort((a, b) => b.d - a.d);
+const tb = document.getElementById("tb");
+let sum = 0;
+for (const r of rows) {
+  sum += r.d;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${r.s}</td><td>${r.sec}</td><td class="num">${r.d.toFixed(1)}</td><td class="num">${r.c}</td>`;
+  tb.appendChild(tr);
+}
+document.getElementById("avg").textContent = "avg " + (sum / rows.length).toFixed(2);
+document.getElementById("cnt").textContent = rows.length + " rows";
+</script>
+</body></html>

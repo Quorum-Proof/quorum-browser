@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fetch Driven List</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+ul{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+li{background:#fff;border:1px solid #cbd5e1;border-left:5px solid #0f4c5c;border-radius:6px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:12px;font-weight:700;background:#e0f2fe;color:#0369a1;padding:3px 9px;border-radius:999px}
+.err{background:#fef2f2;border-color:#dc2626;color:#991b1b;padding:12px;border-radius:6px}
+</style></head><body>
+<h1>Fetch-Driven Inventory List</h1>
+<p id="status">Loading items from /json?mode=items...</p>
+<ul id="list"></ul>
+<script>
+fetch("/json?mode=items")
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(data => {
+    document.getElementById("status").textContent = "Loaded " + data.items.length + " items from fixture server.";
+    const ul = document.getElementById("list");
+    for (const item of data.items) {
+      const li = document.createElement("li");
+      const left = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = item.name;
+      const meta = document.createElement("div");
+      meta.style.fontSize = "13px"; meta.style.color = "#475569";
+      meta.textContent = item.note + " — qty " + item.qty;
+      left.appendChild(title); left.appendChild(meta);
+      const tag = document.createElement("span");
+      tag.className = "tag"; tag.textContent = item.zone;
+      li.appendChild(left); li.appendChild(tag);
+      ul.appendChild(li);
+    }
+  })
+  .catch(err => {
+    const s = document.getElementById("status");
+    s.className = "err";
+    s.textContent = "Fetch failed: " + err.message;
+  });
+</script>
+</body></html>

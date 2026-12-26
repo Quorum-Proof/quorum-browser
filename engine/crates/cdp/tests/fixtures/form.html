@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<head><title>Anvil form</title></head>
+<body>
+  <h1>Sign up</h1>
+  <label for="name">Name</label>
+  <input id="name" type="text" placeholder="Your name">
+  <button id="go" onclick="document.getElementById('out').textContent = 'Hello, ' + document.getElementById('name').value">Greet</button>
+  <p id="out">nobody yet</p>
+  <a id="next" href="http://anvil.test/second.html">Next page</a>
+  <script>console.log('form loaded', 42);</script>
+</body>
+</html>

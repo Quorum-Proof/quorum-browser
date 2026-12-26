@@ -1,0 +1,11 @@
+[package]
+name = "anvil-css"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+anvil-dom.workspace = true
+cssparser = "0.38"
+url.workspace = true

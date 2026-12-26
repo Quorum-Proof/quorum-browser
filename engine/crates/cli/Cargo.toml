@@ -1,0 +1,24 @@
+[package]
+name = "anvil-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "anvil"
+path = "src/main.rs"
+
+[dependencies]
+anvil-types.workspace = true
+anvil-dom.workspace = true
+anvil-html.workspace = true
+anvil-css.workspace = true
+anvil-page.workspace = true
+anvil-extract.workspace = true
+anvil-cdp.workspace = true
+anvil-mcp.workspace = true
+anvil-lanes.workspace = true
+anvil-sandbox.workspace = true
+anvil-net.workspace = true
+serde_json.workspace = true
+url.workspace = true

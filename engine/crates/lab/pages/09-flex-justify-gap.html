@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Flex Justify and Gap</title>
+<style>body{margin:0;padding:24px;font-family:Liberation Sans,DejaVu Sans,sans-serif;background:#fafbfc;color:#1b2430;font-size:15px;line-height:1.45}h1{margin:0 0 12px;font-size:24px;color:#12263a}
+.r{display:flex;background:#e2e8f0;padding:8px;margin-bottom:10px;border-radius:4px}
+.c{width:90px;padding:10px 0;text-align:center;background:#0f4c5c;color:#fff;font-weight:700;border-radius:4px}
+.lbl{font-size:12px;color:#475569;margin:0 0 3px;font-family:Liberation Mono,monospace}
+</style></head><body>
+<h1>Flex Justify Content, Gap &amp; Order</h1>
+<p class="lbl">justify-content: flex-start; gap: 12px</p><div class="r" style="justify-content:flex-start;gap:12px"><div class="c">A</div><div class="c">B</div><div class="c">C</div></div>
+<p class="lbl">justify-content: center; gap: 12px</p><div class="r" style="justify-content:center;gap:12px"><div class="c">A</div><div class="c">B</div><div class="c">C</div></div>
+<p class="lbl">justify-content: space-between</p><div class="r" style="justify-content:space-between"><div class="c">A</div><div class="c">B</div><div class="c">C</div></div>
+<p class="lbl">justify-content: space-around</p><div class="r" style="justify-content:space-around"><div class="c">A</div><div class="c">B</div><div class="c">C</div></div>
+<p class="lbl">justify-content: space-evenly</p><div class="r" style="justify-content:space-evenly"><div class="c">A</div><div class="c">B</div><div class="c">C</div></div>
+<p class="lbl">order reordering (visual: C, A, B)</p><div class="r" style="gap:16px"><div class="c" style="order:2;background:#0d9488">A (2)</div><div class="c" style="order:3;background:#d97706">B (3)</div><div class="c" style="order:1;background:#be123c">C (1)</div></div>
+</body></html>

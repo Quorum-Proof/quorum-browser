@@ -1,0 +1,19 @@
+[package]
+name = "anvil-webapi"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+anvil-dom.workspace = true
+anvil-html.workspace = true
+anvil-css.workspace = true
+anvil-paint.workspace = true
+anvil-js.workspace = true
+serde_json.workspace = true
+url.workspace = true
+encoding_rs = "0.8"
+getrandom = "0.2"
+sha1 = "0.10"
+sha2 = "0.10"

@@ -1,0 +1,13 @@
+[package]
+name = "anvil-smoke"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anvil-types.workspace = true
+anvil-js.workspace = true
+anvil-sandbox.workspace = true
+anvil-net.workspace = true
+anvil-webapi.workspace = true
+anvil-dom.workspace = true

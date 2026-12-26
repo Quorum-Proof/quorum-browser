@@ -1,0 +1,15 @@
+[package]
+name = "anvil-lab"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "anvil-lab"
+path = "src/main.rs"
+
+[dependencies]
+anvil-types.workspace = true
+png = "0.18"
+serde.workspace = true
+serde_json.workspace = true
