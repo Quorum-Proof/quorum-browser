@@ -14,6 +14,7 @@
    "test": "node --test tests/*.test.cjs",
    "smoke": "electron . --qb-self-test",
    "erp": "node tests/erp/run.cjs",
+   "managed": "node tests/erp/managed.cjs",
    "sbom": "node scripts/sbom.cjs",
    "package": "node scripts/package.cjs"
  },

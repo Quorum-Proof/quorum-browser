@@ -40,6 +40,8 @@ jobs:
           QB_VIRTUAL_DISPLAY: '1'
       - name: Twelve planted faults, three clean runs
         run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run erp
+      - name: Company policy, activity export and the books
+        run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run managed
       - name: Parts list, checked against npm's own
         run: |
           npm run sbom

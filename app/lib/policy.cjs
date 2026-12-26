@@ -217,30 +217,82 @@ function parseList(s) {
   if(typeof s!=='string'||s.length>2600)throw Error('Site list too long.');
   return [...new Set(s.split(/[ ,\n]+/).filter(Boolean).map(hostName))];
 }
+// Where a copy of the activity record goes. Only hashes, times and action names are
+// ever sent, and no password for the receiving system is kept here.
+function activityExport(v){
+  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid activity export.');
+  for(const k of Object.keys(v))if(!['endpoint','outbox','required','maxBacklog','maxDelaySeconds'].includes(k))throw Error('Unknown activity export field.');
+  const out={outbox:v.outbox===true,required:v.required===true,maxBacklog:v.maxBacklog??1000,maxDelaySeconds:v.maxDelaySeconds??60};
+  if(!Number.isSafeInteger(out.maxBacklog)||out.maxBacklog<1||out.maxBacklog>100000||!Number.isSafeInteger(out.maxDelaySeconds)||out.maxDelaySeconds<5||out.maxDelaySeconds>3600)throw Error('Invalid activity export limit.');
+  if(v.endpoint!==undefined){
+    let u;try{u=new URL(v.endpoint);}catch{throw Error('Invalid activity export address.');}
+    if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.href.length>512)throw Error('Activity export needs a plain HTTPS address, with no name, password or query in it.');
+    out.endpoint=u.href;
+  }
+  if(!out.endpoint&&!out.outbox)throw Error('Activity export needs an address or a local outbox.');
+  return Object.freeze(out);
+}
+// Named checks. Each one pins the program that runs it, the definition of the check
+// and the key that signs its answer.
+function namedChecks(v){
+  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>16)throw Error('Use at most 16 named checks.');
+  const out={};
+  for(const [id,c] of Object.entries(v)){
+    if(!/^[a-z0-9][a-z0-9-]{0,47}$/.test(id)||!c||typeof c!=='object')throw Error('Invalid check name.');
+    for(const k of Object.keys(c))if(!['title','connector','manifest','resultKey'].includes(k))throw Error('Unknown field in check '+id+'.');
+    for(const k of ['connector','manifest'])if(typeof c[k]!=='string'||!/^[a-f0-9]{64}$/.test(c[k]))throw Error('Check '+id+' is not pinned.');
+    if(c.title!==undefined&&(typeof c.title!=='string'||!/^[\x20-\x7e]{1,60}$/.test(c.title)))throw Error('Invalid title for check '+id+'.');
+    let key;try{key=crypto.createPublicKey({key:Buffer.from(String(c.resultKey),'base64'),format:'der',type:'spki'});}catch{throw Error('Check '+id+' has no readable result key.');}
+    if(key.asymmetricKeyType!=='ed25519')throw Error('Check '+id+' needs an Ed25519 result key.');
+    out[id]=Object.freeze({title:c.title||id,connector:c.connector,manifest:c.manifest,resultKey:c.resultKey});
+  }
+  return Object.freeze(out);
+}
+// A policy can name the controls it depends on. A browser that lacks one refuses the
+// policy instead of running without that control.
+const CONTROLS=['method-rules','activity-export','named-checks','policy-version'];
+const keyId=key=>hash((key instanceof crypto.KeyObject?key:crypto.createPublicKey(key)).export({format:'der',type:'spki'})).slice(0,16);
 function verifyGrant(blob,pub,now=Date.now()){
   if(Buffer.byteLength(blob)>32768)throw Error('Oversized grant.');
   const signed=JSON.parse(blob);
-  if(typeof signed.body!=='string'||typeof signed.signature!=='string'||!crypto.verify(null,Buffer.from(signed.body),pub,Buffer.from(signed.signature,'base64')))throw Error('Unverified policy.');
+  if(typeof signed.body!=='string'||typeof signed.signature!=='string')throw Error('Unverified policy.');
+  const signer=(Array.isArray(pub)?pub:[pub]).find(k=>crypto.verify(null,Buffer.from(signed.body),k,Buffer.from(signed.signature,'base64')));
+  if(!signer)throw Error('Unverified policy.');
   const g=JSON.parse(signed.body);
   if(g.product!=='Quorum Browser'||g.version!==1||!Number.isSafeInteger(g.expires)||g.expires<=now||!Number.isSafeInteger(g.issued)||g.issued>now||g.issued>=g.expires)throw Error('Expired or invalid policy.');
   if(!/^[a-z0-9-]{1,64}$/.test(g.workspace)||!Array.isArray(g.allow)||!g.allow.length||!Array.isArray(g.block)||!g.httpsOnly)throw Error('Missing deployment controls.');
-  if(typeof g.connector!=='string'||!/^[a-f0-9]{64}$/.test(g.connector))throw Error('Connector not pinned.');
+  // The stock exercise needs its own program. A policy with named checks can leave it out.
+  if((g.connector!==undefined||!g.checks)&&(typeof g.connector!=='string'||!/^[a-f0-9]{64}$/.test(g.connector)))throw Error('Connector not pinned.');
   for (const k of ['httpsOnly','readOnly','shields','downloads','exportFiles'])if(typeof g[k]!=='boolean')throw Error('Invalid control.');
-  const out={...g,allow:g.allow.map(hostName),block:g.block.map(hostName)};
+  if(g.requires!==undefined&&(!Array.isArray(g.requires)||g.requires.some(x=>!CONTROLS.includes(x))))throw Error('This policy needs a newer version of Quorum Browser.');
+  if(g.policyVersion!==undefined&&(!Number.isSafeInteger(g.policyVersion)||g.policyVersion<1))throw Error('Invalid policy version.');
+  const out={...g,allow:g.allow.map(hostName),block:g.block.map(hostName),policyVersion:g.policyVersion??0};
   if(g.methodRules!==undefined)out.methodRules=methodRules(g.methodRules);
+  if(g.activityExport!==undefined)out.activityExport=activityExport(g.activityExport);
+  if(g.checks!==undefined)out.checks=namedChecks(g.checks);
+  // Facts about the signature. They are not part of the signed text.
+  Object.defineProperties(out,{signer:{value:keyId(signer)},digest:{value:hash(signed.body)}});
   return Object.freeze(out);
 }
 function management(dir,pub){
   const file=path.join(dir,'grant.json'), stop=path.join(dir,'STOP');
   const raw=fs.readFileSync(file,'utf8');
   const policy=verifyGrant(raw,pub);
-  let stopped=false;
+  let stopped=false,changed=false;
   return {policy, live(){
     if(stopped)return false;
     try{
-      if(policy.expires<=Date.now()||fs.existsSync(stop)||fs.readFileSync(file,'utf8')!==raw)stopped=true;
-    }catch{stopped=true;}
+      if(policy.expires<=Date.now()||fs.existsSync(stop))stopped=true;
+      else if(fs.readFileSync(file,'utf8')!==raw)stopped=changed=true;
+    }catch{stopped=changed=true;}
     return !stopped;
+  },
+  // The policy file itself changed or is being replaced. A stop file or the end date is not this.
+  get changed(){return changed;},
+  // True when the folder now holds a newer policy from a trusted key. The browser can
+  // then restart under it. Anything else is a stop.
+  renewed(){
+    try{return !fs.existsSync(stop)&&verifyGrant(fs.readFileSync(file,'utf8'),pub).policyVersion>policy.policyVersion;}catch{return false;}
   }};
 }
-module.exports={OVERRIDE,base,decision,destination,engines,erpReads,methodRules,hash,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};
+module.exports={CONTROLS,OVERRIDE,base,decision,destination,engines,erpReads,methodRules,hash,keyId,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};

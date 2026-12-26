@@ -3,7 +3,7 @@
 // on this machine. /run/clean/... is a clean switch, /run/F01/... plants one fault,
 // /run/all/... plants all twelve. The second port plays another company's site.
 //   node tests/erp/server.cjs        then open the two addresses it prints
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const http=require('node:http'),https=require('node:https'),fs=require('node:fs'),path=require('node:path');
 const load=f=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',f),'utf8'));
 const {faults}=load('faults.json');
 const chosen=set=>set==='all'?faults:faults.filter(f=>f.id===set);
@@ -25,7 +25,7 @@ function books(set){
 }
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 // writes lists every change that reached the server. In read-only work it must stay empty.
-function start({cases=[]}={}){
+function start({cases=[],tls}={}){
  const writes=[],reads=[];let foreign='';
  function file(res,name){
   const f=path.join(__dirname,'pages',name);
@@ -63,12 +63,12 @@ function start({cases=[]}={}){
   if(req.method!=='GET'){writes.push({set,by:req.method,what:rest+u.search});res.writeHead(204);res.end();return;}
   file(res,system+'/'+(rest||'index.html'));
  };
- const main=http.createServer(handle),other=http.createServer((req,res)=>{
+ const serve=f=>tls?https.createServer(tls,f):http.createServer(f),main=serve(handle),other=serve((req,res)=>{
   if(new URL(req.url,'http://sample.test').pathname!=='/credit'){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':TYPES['.html']});res.end(fs.readFileSync(path.join(__dirname,'pages','next','credit.html')));
  });
  main.on('upgrade',(req,socket)=>{writes.push({set:'clean',by:'live connection',what:req.url});socket.destroy();});
- const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r('http://127.0.0.1:'+s.address().port)));
+ const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r((tls?'https':'http')+'://127.0.0.1:'+s.address().port)));
  return Promise.all([listen(main),listen(other)]).then(([origin,elsewhere])=>{
   foreign=elsewhere;
   return {origin,foreign,writes,reads,stop(){for(const s of [main,other]){s.closeAllConnections();s.close();}}};

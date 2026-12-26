@@ -44,7 +44,7 @@ const names={checks:'Check page changes',history:'History',marks:'Bookmarks',set
 function panel(key,result){
  const t=tab(),p=state.policy,content=$('contents'),m=state.managed;
  const prop={checks:[t.id,t.baseline,t.loading,t.error,t.home],history:state.history,marks:state.marks,sets:state.sets,downloads:state.downloads,
-  runtime:[state.proofResult,state.checking,state.records],cert:[state.cert,t.url,t.error,t.loading],privacy:[t.secret,state.blocked],policy:p};
+  runtime:[state.proofResult,state.checking,state.records,state.tied,state.copy,state.paired],cert:[state.cert,t.url,t.error,t.loading],privacy:[t.secret,state.blocked],policy:p};
  const next=key+JSON.stringify(prop[key]);
  if(next===sig&&key!=='compare')return;
  const before=key===section?content.scrollTop:0;
@@ -62,7 +62,10 @@ function panel(key,result){
  function field(label,el){const l=node('label',label);if(el.type==='checkbox')l.prepend(el);else l.append(el);add(l);return el;}
  if(key==='policy'){
    title(m?'Signed workspace policy':'Browsing rules');
-   if(m)text(p.workspace+' · Valid until '+new Date(p.expires).toLocaleString());
+   if(m){
+    text(p.workspace+' · Valid until '+new Date(p.expires).toLocaleString());
+    info((p.version?'Policy version '+p.version+'. An older one is refused. ':'')+(p.ownKey?'Signed with your company key '+p.signer+'.':'Signed by QuorumProof.')+(p.machine?' Set for this whole computer.':''));
+   }
    const fields={},option=(k,label,value)=>{
      const check=node('input');check.type='checkbox';check.checked=value;check.disabled=m;
      fields[k]=field(label,check);
@@ -140,15 +143,39 @@ function panel(key,result){
      btn('Run in this tab',()=>cmd('test'));
    }else{
      title(p.workspace);info('Signed policy · expires '+new Date(p.expires).toLocaleString());
-     text('Run an offline stock check. Only the sample quantity travels to Runtime. You approve each run.');
-     const q=node('input');q.type='number';q.min=1;q.max=23;q.required=true;q.value=state.proofResult?.quantity||11;
-     field('Kits to reserve',q);
-     const go=button(state.checking?'Checking…':'Review and run',()=>{if(q.reportValidity())run('runtime',q.valueAsNumber);},'primary');go.disabled=state.checking;add(go);
+     if(state.stock){
+      text('Run an offline stock check. Only the sample quantity travels to Runtime. You approve each run.');
+      const q=node('input');q.type='number';q.min=1;q.max=23;q.required=true;q.value=state.proofResult?.quantity||11;
+      field('Kits to reserve',q);
+      const go=button(state.checking?'Checking…':'Review and run',()=>{if(q.reportValidity())run('runtime',q.valueAsNumber);},'primary');go.disabled=state.checking;add(go);
+     }
      const r=state.proofResult;
      if(r){title('Runtime receipt');text('The pinned connector reported a verified job. Expected '+r.expected+' kits. The changed page showed '+r.observed+'.');info(r.job);info(r.hash);}
+     if(state.checks.length){
+      title('Tie these pages to the books');
+      text('Open the two systems side by side. The check asks what the books hold for every amount, date and number on both pages, then compares screen and books.');
+      for(const c of state.checks){const b=button(state.checking?'Checking…':c.title,()=>run('tieOut',c.id),'primary');b.disabled=state.checking||!state.paired;add(b);}
+      if(!state.paired)info('Choose Split with two pages open to use this.');
+      const x=state.tied;
+      if(x){
+       add(node('p',x.ties?'Screens and books agree':x.broken?x.broken+' of '+x.values+' values do not tie':'The check itself did not pass','value'+(x.ties?'':' negative')));
+       info(x.title+' · '+x.values+' values · '+x.job);
+       if(!x.complete)add(node('div','Part of these pages could not be read. This covers only the values listed in the receipt.','panelCard warn'));
+       if(x.ties!==x.passed&&!x.broken)add(node('div','QuorumProof Runtime found a problem in the books that is not on these pages.','panelCard warn'));
+       for(const r of x.rows){
+        const card=node('div','','panelCard'),g=node('div','','sides');
+        card.append(node('b',[r.key.replaceAll('|','-'),r.line&&'line '+r.line,WORDS[r.field]||r.field].filter(Boolean).join(' · ')),node('span',r.why.join('. ')+'.','negative'));
+        for(const [k,v] of [['Left screen',r.left],['Left books',r.books.left],['Right screen',r.right],['Right books',r.books.right]])g.append(node('small',k),node('span',spell(v,r.field)));
+        card.append(g);add(card);
+       }
+       btn('Save receipt',()=>run('tieSave'));
+      }
+     }
      title('Local activity');text('Check the sequence of '+state.records+' linked records for internal consistency. This local check cannot prove that a complete file was retained.');
      btn('Check local records',async()=>notice(await run('verify')?'Sequence verified.':'Could not verify records.'));
      info(state.head);
+     const o=state.copy;
+     if(o)add(node('div',o.behind?'Your company log system is not receiving records. '+o.waiting+' are waiting.'+(o.error?' '+o.error+'.':''):o.waiting?o.waiting+' records are on their way to your company log system.':'Your company log system has all '+o.sent+' records. Only hashes, times and action names are sent.','panelCard'+(o.behind?' warn':'')));
      for(const v of state.events.slice(0,12))info(new Date(v.at).toLocaleTimeString()+' · '+v.action+' '+v.detail);
    }
  }else if(key==='checks'){
@@ -202,6 +229,14 @@ function panel(key,result){
    title('Compare two pages');text('Open two sites, select Split, then Compare. Select either half to use its page controls.');
  }
  content.scrollTop=before;layout();
+}
+// Values as a finance reader expects them. Identifiers stay as they are.
+const WORDS={amount:'Amount',qty:'Quantity',price:'Price',debit:'Debit',credit:'Credit',date:'Date',due:'Due date',customer:'Customer',vendor:'Vendor',account:'Account',item:'Item','open total':'Open balance','invoice total':'Invoice total','order count':'Orders','last entry':'Last entry','total amount':'Total amount','total debit':'Total debit','total credit':'Total credit'};
+function spell(v,field){
+ if(v===null)return 'Not there';
+ const m=/^(-?)(\d+)(?:\.(\d+))?(?: (.+))?$/.exec(v);
+ if(!m||/customer|vendor|account|item|entry/.test(field))return v.replaceAll('|','-');
+ return m[1]+m[2].replace(/\B(?=(\d{3})+$)/g,',')+(m[3]||m[4]?.length===3?'.'+(m[3]||'').padEnd(2,'0'):'')+(m[4]?' '+m[4]:'');
 }
 function visit(value){
  if(!value?.trim())return;
