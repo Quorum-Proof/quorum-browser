@@ -41,7 +41,7 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
    for(let r=0;r<s.height&&r+y<size.height;r++)pixels.copy(canvas,((r+y)*size.width+x)*4,r*s.width*4,r*s.width*4+w);
   }
   fs.mkdirSync(out,{recursive:true});
-  const file=path.join(out,name+'.png');fs.writeFileSync(file,nativeImage.createFromBitmap(canvas,{width:size.width,height:size.height}).toPNG());result.shots.push(file);
+  const file=path.join(out,name+'.png');fs.writeFileSync(file,nativeImage.createFromBitmap(canvas,{width:size.width,height:size.height}).toPNG());result.shots.push(name+'.png');
  }
  try{
   await until(()=>ui("!!document.querySelector('.tab.selected')"),'the toolbar');

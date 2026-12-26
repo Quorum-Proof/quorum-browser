@@ -42,6 +42,11 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run erp
       - name: Company policy, activity export and the books
         run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run managed
+      - name: The demo opens both systems under the sample policy
+        run: |
+          timeout 20 xvfb-run -a -s "-screen 0 1720x1080x24" npm run demo > demo.txt || true
+          cat demo.txt
+          test "$(grep -c 'Company log.*navigation' demo.txt)" -ge 2
       - name: Parts list, checked against npm's own
         run: |
           npm run sbom

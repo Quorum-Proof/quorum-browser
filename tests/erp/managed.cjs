@@ -29,7 +29,7 @@ function browser(name,rig,on={}){
 const folder=(name,more,opts)=>{const p=build(path.join(work,name,'QuorumProof','Browser'),opts),data=path.join(work,name,'data');fs.mkdirSync(data,{recursive:true,mode:0o700});if(more)p.issue(more);return {p,data,rig:{policy:p.dir,data}};};
 // Four browsers at a time, so a small machine keeps up.
 const four=async jobs=>{const out=[];let next=0;await Promise.all(Array.from({length:4},async()=>{while(next<jobs.length){const i=next++;out[i]=await jobs[i]();}}));return out;};
-const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,detail});console.log((ok?'PASS  ':'FAIL  ')+name+(ok||!detail?'':'  '+(typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,600)));};
+const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{detail})});console.log((ok?'PASS  ':'FAIL  ')+name+(ok||!detail?'':'  '+(typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,600)));};
 (async()=>{
  // A normal day under a company policy.
  const logs=await collector(),day=folder('work',{},{right:'F01+F02',from:process.argv[3]&&path.resolve(process.argv[3])}),exporting={activityExport:{endpoint:logs.url+'/in',outbox:true,required:true}};
