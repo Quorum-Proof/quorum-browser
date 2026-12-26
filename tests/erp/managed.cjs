@@ -20,7 +20,7 @@ const collector=()=>new Promise(done=>{
 function browser(name,rig,on={}){
  return new Promise(done=>{
   const file=path.join(work,name+'.json');fs.writeFileSync(file,JSON.stringify({scenario:name,key,cert,fingerprint,out,...rig}));
-  const child=spawn(require('electron'),['.','--qb-self-test','--qb-managed-suite'],{cwd:root,env:{...process.env,QB_RIG:file}});
+  const child=spawn(require('electron'),['.','--qb-self-test','--qb-managed-suite'],{cwd:root,env:{...process.env,TMPDIR:work,TEMP:work,TMP:work,QB_RIG:file}});
   let text='',log='';const t=setTimeout(()=>child.kill('SIGKILL'),40000);
   child.stdout.on('data',b=>{text+=b;if(text.includes('READY')&&on.ready){const f=on.ready;on.ready=null;f();}});child.stderr.on('data',b=>{log+=b;});
   child.on('close',code=>{clearTimeout(t);const line=text.split('\n').find(l=>l.startsWith('{"ok"'));done({code,result:line?JSON.parse(line):null,refused:(/START REFUSED (.*)/.exec(log)||[])[1]||'',log:log.split('\n').filter(l=>/SELFTEST|Error/.test(l)).slice(0,4).join(' ')});});
@@ -78,6 +78,7 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{d
  const good=checks.filter(x=>x.ok).length,ok=good===checks.length;
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({ok,checks,facts:f,seconds:Math.round((Date.now()-began)/100)/10},null,1)+'\n');
  console.log('\n'+(ok?'PASS':'FAIL')+'  '+good+' of '+checks.length+' checks, '+Math.round((Date.now()-began)/100)/10+' seconds');
- // The process ends by itself, so no output is cut off.
+ // The process ends by itself, so no output is cut off. A failed run keeps its folder.
  process.exitCode=ok?0:1;
+ if(ok)fs.rmSync(work,{recursive:true,force:true,maxRetries:3});else console.log('Policy folders and logs are in '+work);
 })().catch(e=>{console.error(e);process.exitCode=1;});

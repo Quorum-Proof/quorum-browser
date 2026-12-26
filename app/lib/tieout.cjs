@@ -1,8 +1,8 @@
 'use strict';
 // Joins what two screens show with what the books say, in one receipt.
 //
-// The browser asks a pinned program about the values it compared: document numbers,
-// amounts, dates and account numbers. The program answers with the value each set of
+// The browser asks a pinned program about the values it compared: document, account,
+// customer, vendor and item numbers, amounts, quantities and dates. The program answers with the value each set of
 // books holds and signs the answer. The browser then compares screen and books itself,
 // so the program's own verdict is never taken on trust. Anyone with the public key can
 // check the receipt later, offline.

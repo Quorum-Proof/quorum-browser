@@ -2,7 +2,7 @@
 
 A comparison shows whether two screens agree. A named check asks whether the books agree with them.
 
-The browser takes the document numbers, amounts, quantities and dates it read from two open pages and gives them to a check program on the same computer. The program answers with what each set of books holds and signs the answer. The browser then compares screen and books itself and writes one receipt. Anyone with the public key can check that receipt later, offline.
+The browser takes the numbers it read from two open pages (documents, accounts, customers, vendors, items, amounts, quantities and dates) and gives them to a check program on the same computer. The program answers with what each set of books holds and signs the answer. The browser then compares screen and books itself and writes one receipt. Anyone with the public key can check that receipt later, offline.
 
 ```sh
 npm run managed

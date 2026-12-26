@@ -17,6 +17,6 @@ An operator can provision a signed grant for a specific workspace, allowed domai
 
 The managed check passes one integer from 1 to 23 to the pinned connector after confirmation. The connector runs the sample stock exercise and verifies the Runtime result. The desktop client validates the returned fields and displays the job ID and hash. The example does not send open page contents to the worker or verify a production database.
 
-A named check gives a pinned program the typed values from two open pages, after a person approves it: document, account and item numbers, amounts, quantities and dates. Page text, titles, addresses and file names are not included. The browser verifies the signed answer and compares screen and books itself. See [named checks](docs/NAMED-CHECKS.md).
+A named check gives a pinned program the typed values from two open pages, after a person approves it: document, account, customer, vendor and item numbers, amounts, quantities and dates. Page text, titles, addresses and file names are not included. The browser verifies the signed answer and compares screen and books itself. See [named checks](docs/NAMED-CHECKS.md).
 
 This policy applies inside the managed browser. It does not restrict another application, a modified build or a local administrator.

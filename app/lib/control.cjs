@@ -59,7 +59,7 @@ function namedCheck(dir,grant,id,{values,context}) {
   })};
 }
 async function confirmCheck(win,title,job){
- const ans=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Run check'],defaultId:0,cancelId:0,message:'Run '+title+'?',detail:job.claims+' values from these two pages go to the check program on this computer: document, account and item numbers, amounts, quantities and dates.'+(job.left?' '+job.left+' other values stay out.':'')+' No page text, addresses or files are sent.'});
+ const ans=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Run check'],defaultId:0,cancelId:0,message:'Run '+title+'?',detail:job.claims+' values from these two pages go to the check program on this computer: document, account, customer, vendor and item numbers, amounts, quantities and dates.'+(job.left?' '+job.left+' other values stay out.':'')+' No page text, addresses or files are sent.'});
  return ans.response===1;
 }
 async function confirmProof(win,n){
