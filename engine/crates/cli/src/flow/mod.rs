@@ -2,6 +2,7 @@
 mod actions;
 mod plan;
 pub mod prove;
+use anvil_net::AllowHost;
 use anvil_page::{Page, PageConfig};
 use anvil_types::{Error, ErrorKind, FetchCallback, Fetcher, PageApi, Request, Response, Viewport};
 use serde_json::{json, Value as J};
@@ -40,11 +41,10 @@ struct Driver {
     fetcher: Arc<dyn Fetcher>,
 }
 impl Driver {
-    fn new(plan: &J, web: bool) -> Check<Self> {
+    fn new(plan: &J, web: bool, allow_hosts: &[AllowHost]) -> Check<Self> {
         let fetcher: Arc<dyn Fetcher> = if web {
-            Arc::new(
-                anvil_net::Client::new(anvil_net::NetConfig::default()).map_err(|_| "Network unavailable")?,
-            )
+            let config = anvil_net::NetConfig { allow_hosts: allow_hosts.to_vec(), ..Default::default() };
+            Arc::new(anvil_net::Client::new(config).map_err(|_| "Network unavailable")?)
         } else {
             let pages = plan["pages"]
                 .as_object()
@@ -126,9 +126,9 @@ impl Driver {
         Ok(())
     }
 }
-fn run(v: &J, web: bool, capture: bool) -> Check<J> {
+fn run(v: &J, web: bool, capture: bool, allow_hosts: &[AllowHost]) -> Check<J> {
     let start = Instant::now();
-    let mut driver = Driver::new(v, web)?;
+    let mut driver = Driver::new(v, web, allow_hosts)?;
     let mut rows = Vec::new();
     let mut frames = Vec::new();
     let mut checks = 0;
@@ -190,12 +190,14 @@ fn run(v: &J, web: bool, capture: bool) -> Check<J> {
             break;
         }
     }
-    Ok(
-        json!({"schema":"anvil.run/1","engine":concat!("Anvil ",env!("CARGO_PKG_VERSION")),
+    let mut receipt = json!({"schema":"anvil.run/1","engine":concat!("Anvil ",env!("CARGO_PKG_VERSION")),
         "name":v["name"].as_str().unwrap_or("Workflow"),"ok":failure.is_none(),"error":failure,
         "sandbox":if web{"web"}else{"offline"},"checks":checks,"planned":steps.len(),"steps":rows,
-        "frames":frames,"ms":start.elapsed().as_millis()}),
-    )
+        "frames":frames,"ms":start.elapsed().as_millis()});
+    if !allow_hosts.is_empty() {
+        receipt["allowed_hosts"] = json!(allow_hosts.iter().map(ToString::to_string).collect::<Vec<_>>());
+    }
+    Ok(receipt)
 }
 fn parse(input: &str, web: bool) -> Check<J> {
     let mut r: Box<dyn Read> = if input == "-" {
@@ -220,7 +222,7 @@ fn parse(input: &str, web: bool) -> Check<J> {
     plan::validate(&v, web)?;
     Ok(v)
 }
-pub fn command(input: &str, web: bool, capture: bool, out: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+pub fn command(input: &str, web: bool, capture: bool, allow_hosts: &[AllowHost], out: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
     let fail = |e: String| json!({"ok":false,"error":e,"schema":"anvil.run/1","steps":[],"frames":[]});
     let (result, status) = match parse(input, web) {
         Err(e) => (fail(e), 2),
@@ -232,7 +234,7 @@ pub fn command(input: &str, web: bool, capture: bool, out: &mut dyn Write, stder
             if !anvil_sandbox::enter(&policy).is_ok_and(|s| s.files && s.syscalls) {
                 (fail("Workflow requires the file and syscall sandbox".into()), 1)
             } else {
-                let r = run(&v, web, capture).unwrap_or_else(fail);
+                let r = run(&v, web, capture, allow_hosts).unwrap_or_else(fail);
                 let status = if r["ok"] == true { 0 } else { 1 };
                 (r, status)
             }

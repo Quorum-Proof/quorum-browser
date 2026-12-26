@@ -28,8 +28,8 @@ fn make(quantity: u32, defect: bool) -> Check<J> {
 fn test(quantity: u32, frames: bool) -> Check<J> {
     let clean = make(quantity, false)?;
     let changed = make(quantity, true)?;
-    let a = run(&clean, false, frames)?;
-    let b = run(&changed, false, frames)?;
+    let a = run(&clean, false, frames, &[])?;
+    let b = run(&changed, false, frames, &[])?;
     let last = b["steps"]
         .as_array()
         .and_then(|s| s.last())

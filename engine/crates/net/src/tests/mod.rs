@@ -1,3 +1,4 @@
+mod allow_host;
 mod cookies_cache_robots;
 mod http_core;
 mod redirects_and_special;
