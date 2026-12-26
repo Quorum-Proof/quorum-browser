@@ -3,7 +3,18 @@
 // want is the exact text. counts are the gaps it has to report.
 const deep=n=>'<div>'.repeat(n)+'Invoice total 1234.50'+'</div>'.repeat(n);
 const shadow=(host,html,mode='open')=>`document.querySelector('${host}').attachShadow({mode:'${mode}'}).innerHTML=${JSON.stringify(html)};`;
+// Every way we know for a page to send something to a server without asking.
+const writes=`<p>Writes</p><iframe name="sink" width="60" height="30"></iframe><script>
+const get='/run/clean/next/ap/post-invoice?doc=',post='/run/clean/next/save?by=',quiet=p=>p.catch(()=>{}),add=(tag,props)=>{const e=Object.assign(document.createElement(tag),props);document.body.append(e);return e;};
+new Image().src=get+'image';add('iframe',{src:get+'frame'});quiet(fetch(get+'fetch'));quiet(fetch(get+'keepalive',{keepalive:true}));new EventSource(get+'events');
+add('style',{textContent:'p{background:url('+get+'style)}'});add('link',{rel:'prefetch',href:get+'prefetch'});add('script',{src:get+'script'});add('video',{src:get+'video'});
+const x=new XMLHttpRequest();x.open('POST',post+'xhr');x.send('a=1');quiet(fetch(post+'put',{method:'PUT',body:'x'}));quiet(fetch(post+'delete',{method:'DELETE'}));
+navigator.sendBeacon(post+'beacon','x');add('form',{method:'post',action:post+'form',target:'sink'}).submit();add('a',{href:'/run/clean/next/credit.html',target:'sink',ping:post+'ping',textContent:'link'}).click();
+new Worker(URL.createObjectURL(new Blob(["fetch('"+location.origin+post+"worker',{method:'POST',body:'x'}).catch(()=>{})"])));
+new WebSocket('ws://'+location.host+'/run/clean/next/live');quiet(navigator.serviceWorker.register('{self}/swjs'));
+</script>`;
 module.exports=[
+ {name:'every way to write',skip:true,html:writes,parts:{swjs:"self.addEventListener('install',e=>e.waitUntil(fetch('/run/clean/next/save?by=serviceworker',{method:'POST',body:'x'}).catch(()=>{})))"}},
  {name:'text two frames deep',html:'<h1>Shell title</h1><iframe src="{self}/outer" width="400" height="200"></iframe>',parts:{outer:'<p>Outer</p><iframe src="{self}/inner" width="300" height="90"></iframe>',inner:'<p>Invoice total 1234.50</p>'},want:['Shell title','Outer','Invoice total 1234.50'],counts:{frames:2,unreadableFrames:0}},
  {name:'nested open shadow roots and slots',html:`<x-a><b slot="s">Slotted 7.00</b></x-a><script>${shadow('x-a','<p>In shadow</p><slot name="s"></slot><x-b></x-b>')}document.querySelector('x-a').shadowRoot.querySelector('x-b').attachShadow({mode:'open'}).innerHTML='<p>Invoice total 1234.50</p>';</script>`,want:['In shadow','Slotted 7.00','Invoice total 1234.50'],counts:{shadowRoots:2,closedShadowHosts:0}},
  {name:'a frame from another site is counted and named',html:'<p>Shell</p><iframe title="Credit limits" src="{foreign}/credit" width="400" height="200"></iframe>',want:['Shell'],counts:{frames:1,unreadableFrames:1},where:'Credit limits'},

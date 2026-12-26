@@ -48,6 +48,7 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
   await doAction('policy',settings);
   // 1. The page reader.
   if(part!=='screens')for(const [i,c] of cases.entries()){
+   if(c.skip)continue;
    step(c.name);
    await visit(server.origin+'/case/'+i,c.early?'early':'');
    if(c.early){page().stop();await until(()=>!now().loading,'the stop button');}
@@ -60,7 +61,15 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
    if(c.where&&got.where[0]?.label!==c.where)bad.push('unnamed gap');
    result.reader.push({name:c.name,ok:!bad.length,...(bad.length?{bad}:{})});
   }
-  if(part==='reader'){result.ok=result.reader.every(r=>r.ok);return result;}
+  if(part==='reader'){
+   // Then every way to write, first with the rules and then without them.
+   step('every way to write');
+   const tries=async()=>{const n=server.writes.length;await visit(server.origin+'/case/0?'+n,'early');await sleep(1200);return [...new Set(server.writes.slice(n).map(w=>(/(?:by=|post )(\w+)/.exec(w.what)||[0,w.by])[1]))].sort();};
+   profile.policy.methodRules=rules;const held=await tries(),told=(now().refused||[]).reduce((n,r)=>n+r.count,0);
+   profile.policy.methodRules=undefined;profile.policy.readOnly=false;const loose=await tries();
+   result.reader.push({name:'read-only rules hold against '+loose.length+' ways to write ('+loose.join(', ')+')',ok:!held.length&&loose.length>=14&&told>=loose.length,...(held.length||told<loose.length?{bad:['reached the server: '+(held.join(', ')||'none'),'shown to the person: '+told]}:{}),told});
+   result.ok=result.reader.every(r=>r.ok);return result;
+  }
   // 2. The two systems side by side.
   step('side by side');
   profile.policy.methodRules=rules;

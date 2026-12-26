@@ -71,7 +71,7 @@ Password, card and one-time code fields are never read. Text inside images and d
 npm run erp
 ```
 
-This opens two made-up systems on your computer. The old one uses frames, forms and nested tables. The new one uses web components and asks for its data in one POST. Three clean runs have to raise no alarm. Then twelve faults are planted, one at a time and all together, and each has to be caught. Four checks remove a protection and confirm that the fault then gets through. The faults are listed in [tests/erp/data/faults.json](tests/erp/data/faults.json). To look at the pages yourself, run `node tests/erp/server.cjs`.
+This opens two made-up systems on your computer. The old one uses frames, forms and nested tables. The new one uses web components and asks for its data in one POST. Three clean runs have to raise no alarm. Then twelve faults are planted, one at a time and all together, and each has to be caught. A test page also tries 16 ways to send a write, from an image address to a background worker, and none may reach the server. Other checks take a protection away and confirm that the fault then gets through. The faults are listed in [tests/erp/data/faults.json](tests/erp/data/faults.json). To look at the pages yourself, run `node tests/erp/server.cjs`.
 
 ### Read-only work on a system that posts to read
 

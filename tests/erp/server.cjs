@@ -46,7 +46,7 @@ function start({cases=[]}={}){
   if(c&&cases[c[1]]){
    if(c[2]==='never')return; // A frame that never answers.
    const x=cases[c[1]],html=(c[2]?x.parts?.[c[2]]:x.html)??'';
-   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html.replaceAll('{foreign}',foreign).replaceAll('{self}','/case/'+c[1]));return;
+   res.writeHead(200,{'Content-Type':TYPES[c[2]?.endsWith('js')?'.js':'.html']});res.end(html.replaceAll('{foreign}',foreign).replaceAll('{self}','/case/'+c[1]));return;
   }
   const m=/^\/run\/(\w+)\/(legacy|next)\/(.*)$/.exec(decodeURIComponent(u.pathname));
   if(!m||!known(m[1])){res.writeHead(u.pathname==='/favicon.ico'?204:404);res.end();return;}
@@ -60,13 +60,14 @@ function start({cases=[]}={}){
   }
   if(system==='next'&&rest==='ap/post-invoice'){writes.push({set,by:req.method+' address',what:'post '+u.searchParams.get('doc')});res.writeHead(204);res.end();return;}
   if(system==='next'&&rest==='ar/refresh'){res.writeHead(204);res.end();return;}
-  if(req.method!=='GET'){writes.push({set,by:req.method,what:rest});res.writeHead(204);res.end();return;}
+  if(req.method!=='GET'){writes.push({set,by:req.method,what:rest+u.search});res.writeHead(204);res.end();return;}
   file(res,system+'/'+(rest||'index.html'));
  };
  const main=http.createServer(handle),other=http.createServer((req,res)=>{
   if(new URL(req.url,'http://sample.test').pathname!=='/credit'){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':TYPES['.html']});res.end(fs.readFileSync(path.join(__dirname,'pages','next','credit.html')));
  });
+ main.on('upgrade',(req,socket)=>{writes.push({set:'clean',by:'live connection',what:req.url});socket.destroy();});
  const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r('http://127.0.0.1:'+s.address().port)));
  return Promise.all([listen(main),listen(other)]).then(([origin,elsewhere])=>{
   foreign=elsewhere;
