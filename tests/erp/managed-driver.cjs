@@ -1,6 +1,7 @@
 'use strict';
-// Loaded by the browser only when it runs from source with --qb-managed-suite. It
-// brings a made-up policy folder and plays one scenario inside the real application.
+// Loaded by the browser only when it runs from source with --qb-managed-suite or
+// --qb-demo. It brings a made-up policy folder. The suite then plays one scenario
+// inside the real application, and the demo opens the two systems and steps aside.
 const {app,session}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {start}=require('./server.cjs'),{seal}=require('../../app/lib/tieout.cjs');
@@ -13,6 +14,13 @@ module.exports={
  place:{dir:rig.policy,machine:true,owner:process.getuid?.()??0},data:rig.data,
  trust:ses=>ses.setCertificateVerifyProc(ours),
  approve:async(_win,title,job)=>{out.facts.asked={title,claims:job.claims,left:job.left};return true;},
+ // The demo. A person takes it from here.
+ async open({win,doAction,snapshot,tabs}){
+  win.setSize(1500,960);win.center();
+  const now=()=>tabs.get(snapshot().active);
+  await doAction('visit','https://127.0.0.1:9/');await until(()=>!now().loading,'the closed port');session.fromPartition('managed').setCertificateVerifyProc(ours);
+  await doAction('visit',rig.left);await until(()=>!now().loading,'the old system');await doAction('open',rig.right);await until(()=>!now().loading,'the new system');await doAction('split');
+ },
  async restarted(){out.facts.restarted=true;out.ok=true;await say();app.exit(0);},
  async drive({win,tabs,snapshot,doAction,captureVisible,tied}){
   if(process.platform!=='linux'){win.setOpacity(process.platform==='win32'?0.01:0);win.setFocusable(false);}
@@ -40,7 +48,7 @@ module.exports={
   // Both screens agree. The books behind the new one are 47 cents short.
   await doAction('tieOut','erp-cutover');const r=tied()?.receipt;
   if(!r)throw Error('No receipt');
-  out.facts.books={ties:r.ties,complete:r.complete,values:r.values,broken:r.rows.filter(x=>!x.ties).map(x=>[x.key,x.field,x.left,x.books.left,x.right,x.books.right,x.why.join('. ')])};
+  out.facts.books={ties:r.ties,complete:r.complete,values:r.values,outside:r.outside,runtime:r.runtime,job:r.job,broken:r.rows.filter(x=>x.ties===false).map(x=>[x.key,x.field,x.left,x.books.left,x.right,x.books.right,x.why.join('. ')])};
   fs.writeFileSync(path.join(rig.out,'receipt.json'),seal(r));
   await ui("document.querySelector('.mode').click()");await until(()=>ui("document.getElementById('contents').textContent.includes('do not tie')"),'the result on screen');
   if(rig.picture)try{

@@ -76,7 +76,7 @@ This opens two made-up systems on your computer. The old one uses frames, forms 
 
 ### Then check the books
 
-Two screens can agree and still be wrong. On a managed computer, a [named check](docs/NAMED-CHECKS.md) asks what the books hold for every value on both pages and writes one receipt that anyone can verify offline. Run `npm run managed` to see it on made-up books: both screens agree on 100 values, and the new books are 47 cents short.
+Two screens can agree and still be wrong. On a managed computer, a [named check](docs/NAMED-CHECKS.md) asks what the books hold for every value on both pages and writes one receipt that anyone can verify offline. Run `npm run demo` to try it on made-up books. Both screens agree on 110 values, and the new books are 47 cents short.
 
 ### Read-only work on a system that posts to read
 

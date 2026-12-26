@@ -9,8 +9,9 @@ const {compare}=require('./lib/compare.cjs');
 const {confirmCheck,confirmProof,namedCheck,proof}=require('./lib/control.cjs');
 const {Refusal,accept,discover,keysFor}=require('./lib/managed.cjs'),{ActivityExport,poster}=require('./lib/siem.cjs'),{seal}=require('./lib/tieout.cjs');
 const testMode=process.argv.includes('--qb-self-test');
-// Tests run from source can bring their own policy folder. A packaged browser cannot.
-const rig=testMode&&!app.isPackaged&&process.argv.includes('--qb-managed-suite')?require('../tests/erp/managed-driver.cjs'):null;
+// Tests and the demo run from source and bring their own policy folder. A packaged
+// browser cannot.
+const rig=!app.isPackaged&&(testMode&&process.argv.includes('--qb-managed-suite')||process.argv.includes('--qb-demo'))?require('../tests/erp/managed-driver.cjs'):null;
 const root=app.getPath('appData'),place=rig?.place||discover({...(testMode?{folders:[]}:{}),personal:path.join(root,'QuorumProof','Browser'),flag:process.argv.includes('--managed')});
 const managed=!!place,control=place?.dir||'';
 // Developer preview on Windows keeps guest site data in memory. The local
@@ -53,7 +54,7 @@ function restart(){
  halted=true;
  for(const d of downloads)d.item?.cancel();
  for(const t of tabs.values())drop(t);
- if(rig)return rig.restarted();
+ if(testMode)return rig.restarted();
  app.relaunch({args:process.argv.slice(1).filter(a=>!/^https?:/i.test(a))});app.exit(0);
 }
 function ready(){
@@ -62,7 +63,7 @@ function ready(){
   const over=()=>stop('Managed access changed or expired. Contact your Runtime operator.');
   if(!guard.changed){over();return false;}
   // The new file may still be arriving. Nothing loads while it settles.
-  renewing=true;setTimeout(()=>{if(guard.renewed())restart();else over();},rig?80:1500);
+  renewing=true;setTimeout(()=>{if(guard.renewed())restart();else over();},testMode?80:1500);
   return false;
  }
  if(copy?.mustStop){stop('Activity could not be sent to your company log system, and your policy requires it. Browsing stopped.');return false;}
@@ -89,7 +90,7 @@ function snapshot(){
   policy:{httpsOnly:profile.policy.httpsOnly,readOnly:profile.policy.readOnly,shields:profile.policy.shields,downloads:profile.policy.downloads,exportFiles:profile.policy.exportFiles,allow:profile.policy.allow,block:profile.policy.block,methodRules:profile.policy.methodRules||[],workspace:guard?.policy.workspace||'',expires:guard?.policy.expires||0,
    version:guard?.policy.policyVersion||0,signer:guard?.policy.signer||'',ownKey,machine:!!place?.machine},
   stock,copy:copy?.status()||null,checks:Object.entries(guard?.policy.checks||{}).map(([id,c])=>({id,title:c.title})),
-  tied:tied&&{title:tied.title,ties:tied.receipt.ties,complete:tied.receipt.complete,values:tied.receipt.values,broken:tied.receipt.broken,job:tied.receipt.job,passed:tied.receipt.runtime.passed,rows:tied.receipt.rows.filter(r=>!r.ties).slice(0,60)},
+  tied:tied&&{title:tied.title,ties:tied.receipt.ties,complete:tied.receipt.complete,values:tied.receipt.values,broken:tied.receipt.broken,outside:tied.receipt.outside,job:tied.receipt.job,passed:tied.receipt.runtime.passed,rows:tied.receipt.rows.filter(r=>r.ties===false).slice(0,60)},
   events:audit?[...audit.tail].reverse():events,head:audit?.head||'',records:audit?.seq||0,
   downloads:downloads.map(v=>({name:v.name,received:v.received,total:v.total,state:v.state,id:v.id})),trackerCount:trackers.length};
 }
@@ -400,7 +401,7 @@ async function comparison(opts={}){
 async function tieOut(id){
  const c=await comparison({values:true}),[left,right]=c.readings,p=guard.policy,title=p.checks?.[id]?.title;
  const job=namedCheck(control,guard,id,{values:c.typed.values,context:{workspace:p.workspace,policy:p.policyVersion,policy_sha256:p.digest,browser:app.getVersion(),screens:{left,right},unread:{left:c.unread[0],right:c.unread[1]}}});
- if(!(await(rig?.approve||confirmCheck)(win,title,job)))return;
+ if(!(await(testMode?rig.approve:confirmCheck)(win,title,job)))return;
  if(!note('check.request',id+', '+job.claims+' values'))return;
  checking=true;tied=null;update();
  try{
@@ -644,6 +645,7 @@ async function start(){
    process.stdout.write(JSON.stringify(value)+'\n',()=>app.exit(0));
   }catch(e){console.error('SELFTEST FAIL',String(e.stack).slice(0,1250));app.exit(1);}return;}
   win.show();win.focus();
+  if(rig)return rig.open({win,doAction,snapshot,tabs});
   if(!managed&&process.platform==='win32')notice('Windows preview. Site data expires on exit. Saved pages and history stay on this device.');
   if(profile.recovered)notice('The old profile was archived. Check site controls before browsing.');
   const url=process.argv.find(x=>/^https?:\/\//i.test(x));if(url&&!profile.recovered)navigate(current(),url);

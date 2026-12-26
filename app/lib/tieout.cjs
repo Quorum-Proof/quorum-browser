@@ -52,22 +52,25 @@ function answer(request,signed,key){
  if(!(late>=-60000&&late<=900000))bad('The time does not fit.');
  if(!/^j-[a-z0-9-]{6,64}$/.test(r.job)||typeof r.passed!=='boolean'||!HEX.test(r.evidence?.bundle_sha256)||!HEX.test(r.evidence?.chain_head_sha256))bad('The evidence is missing.');
  if(!Array.isArray(r.rows)||r.rows.length!==q.claims.length)bad('Some values were not answered.');
- r.rows.forEach((row,i)=>{for(const side of ['left','right'])if(row[side]!==null&&!(typeof row[side]==='string'&&KIND[q.claims[i].field].test(row[side])))bad('An answer is not in the expected form.');});
+ // null says that this check does not cover the value. It has to cover something.
+ if(r.rows.every(row=>row===null))bad('It covers none of these values.');
+ r.rows.forEach((row,i)=>{if(row!==null)for(const side of ['left','right'])if(row?.[side]!==null&&!(typeof row?.[side]==='string'&&KIND[q.claims[i].field].test(row[side])))bad('An answer is not in the expected form.');});
  return {q,r};
 }
 // Screen against books, value by value. The left screen belongs to the left books.
 function join(request,signed,key){
  const {q,r}=answer(request,signed,key);
  const rows=q.claims.map((c,i)=>{
+  if(r.rows[i]===null)return {...c,books:null,ties:null,why:[]};
   const b={left:r.rows[i].left,right:r.rows[i].right},why=[];
   if(!sameValue(c.left,b.left))why.push('The left screen and the left books differ');
   if(!sameValue(c.right,b.right))why.push('The right screen and the right books differ');
   if(!sameValue(b.left,b.right))why.push(b.right===null?'Missing from the right books':b.left===null?'Only in the right books':'The two books differ');
   return {...c,books:b,ties:!why.length,why};
  });
- const broken=rows.filter(x=>!x.ties).length;
+ const broken=rows.filter(x=>x.ties===false).length,outside=rows.filter(x=>x.ties===null).length;
  const unread=q.context?.unread||{};
- return {schema:'quorumproof.screen-tieout/1',check:q.check,job:r.job,ties:broken===0&&r.passed,complete:!unread.left&&!unread.right,values:rows.length,broken,runtime:{passed:r.passed,...r.evidence},rows,request,result:signed};
+ return {schema:'quorumproof.screen-tieout/1',check:q.check,job:r.job,ties:broken===0&&r.passed,complete:!unread.left&&!unread.right,values:rows.length-outside,broken,outside,runtime:{passed:r.passed,...r.evidence},rows,request,result:signed};
 }
 const seal=receipt=>JSON.stringify(receipt,null,1)+'\n';
 // Works offline with nothing but the receipt and the public key. Every byte counts:

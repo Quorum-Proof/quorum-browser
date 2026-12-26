@@ -7,7 +7,8 @@
    "DocumentDate": "2027-04-12",
    "DueDate": "2027-05-12",
    "Amount": "4821.50",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10422",
@@ -15,7 +16,8 @@
    "DocumentDate": "2027-04-15",
    "DueDate": "2027-05-15",
    "Amount": "1234.50",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10423",
@@ -23,7 +25,8 @@
    "DocumentDate": "2027-05-06",
    "DueDate": "2027-06-20",
    "Amount": "6250.00",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10424",
@@ -31,7 +34,8 @@
    "DocumentDate": "2027-04-20",
    "DueDate": "2027-05-20",
    "Amount": "1899.25",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10425",
@@ -39,7 +43,8 @@
    "DocumentDate": "2027-04-22",
    "DueDate": "2027-05-22",
    "Amount": "3310.00",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10426",
@@ -47,7 +52,8 @@
    "DocumentDate": "2027-04-28",
    "DueDate": "2027-05-28",
    "Amount": "12480.75",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10427",
@@ -55,7 +61,8 @@
    "DocumentDate": "2027-04-30",
    "DueDate": "2027-05-30",
    "Amount": "745.10",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10428",
@@ -63,7 +70,8 @@
    "DocumentDate": "2027-05-03",
    "DueDate": "2027-06-02",
    "Amount": "2160.00",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "CM-2203",
@@ -71,7 +79,8 @@
    "DocumentDate": "2027-05-04",
    "DueDate": "2027-05-04",
    "Amount": "-250.00",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   },
   {
    "Document": "INV-10429",
@@ -79,7 +88,8 @@
    "DocumentDate": "2027-05-10",
    "DueDate": "2027-06-09",
    "Amount": "5075.40",
-   "Currency": "USD"
+   "Currency": "USD",
+   "Status": "Posted"
   }
  ],
  "OrderLines": [

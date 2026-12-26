@@ -160,6 +160,7 @@ function panel(key,result){
       if(x){
        add(node('p',x.ties?'Screens and books agree':x.broken?x.broken+' of '+x.values+' values do not tie':'The check itself did not pass','value'+(x.ties?'':' negative')));
        info(x.title+' · '+x.values+' values · '+x.job);
+       if(x.outside)info(x.outside+' other values on these pages are outside this check');
        if(!x.complete)add(node('div','Part of these pages could not be read. This covers only the values listed in the receipt.','panelCard warn'));
        if(x.ties!==x.passed&&!x.broken)add(node('div','QuorumProof Runtime found a problem in the books that is not on these pages.','panelCard warn'));
        for(const r of x.rows){

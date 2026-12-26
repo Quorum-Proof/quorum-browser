@@ -29,15 +29,20 @@ let text='';process.stdin.on('data',b=>{text+=b;});process.stdin.on('end',()=>{
  process.stdout.write(JSON.stringify({body,signature:crypto.sign(null,Buffer.from(body),file('answer-key.pem')).toString('base64')}));
 });
 `;
-function build(dir,{right='clean',node=process.execPath}={}){
+// from names a folder with another check program and its files, to use in place of the
+// stand-in. It holds check-erp-cutover, check-definition.json and result-key.txt.
+function build(dir,{right='clean',node=process.execPath,from=''}={}){
  fs.mkdirSync(dir,{recursive:true,mode:0o755});fs.chmodSync(dir,0o755);fs.chmodSync(path.dirname(dir),0o755);
  const company=crypto.generateKeyPairSync('ed25519'),answers=crypto.generateKeyPairSync('ed25519'),write=(n,v,mode=0o644)=>{fs.writeFileSync(path.join(dir,n),v,{mode});fs.chmodSync(path.join(dir,n),mode);};
- const definition=JSON.stringify({check:'erp-cutover',compares:'Open items, order lines and trial balance in the old and new books'})+'\n';
- write('management.pub',company.publicKey.export({type:'spki',format:'pem'}));write('check-definition.json',definition);write('check-erp-cutover',program(node),0o755);
- write('books.json',JSON.stringify({left:ledger('clean'),right:ledger(right)},null,1));write('answer-key.pem',answers.privateKey.export({type:'pkcs8',format:'pem'}),0o600);
- const resultKey=answers.publicKey.export({type:'spki',format:'der'}).toString('base64');
+ const own=n=>from?fs.readFileSync(path.join(from,n),'utf8'):'';
+ const definition=own('check-definition.json')||JSON.stringify({check:'erp-cutover',compares:'Open items, order lines and trial balance in the old and new books'})+'\n';
+ write('management.pub',company.publicKey.export({type:'spki',format:'pem'}));write('check-definition.json',definition);
+ const text=own('check-erp-cutover')||program(node);write('check-erp-cutover',text,0o755);
+ for(const n of from?fs.readdirSync(from):[])if(!['check-erp-cutover','check-definition.json','result-key.txt'].includes(n))write(n,own(n),0o600);
+ if(!from){write('books.json',JSON.stringify({left:ledger('clean'),right:ledger(right)},null,1));write('answer-key.pem',answers.privateKey.export({type:'pkcs8',format:'pem'}),0o600);}
+ const resultKey=own('result-key.txt').trim()||answers.publicKey.export({type:'spki',format:'der'}).toString('base64');
  const policy=(more={})=>({...base,product:'Quorum Browser',version:1,policyVersion:7,requires:['method-rules','named-checks','policy-version'],workspace:'cutover-rehearsal',issued:Date.now()-1000,expires:Date.now()+86400000,connector:'0'.repeat(64),allow:['127.0.0.1'],readOnly:true,
-  methodRules:[...erpReads,{method:'GET',path:'*/ap/post-invoice*',effect:'block',note:'Posts an invoice'}],checks:{'erp-cutover':{title:'Old and new books',connector:sha(program(node)),manifest:sha(definition),resultKey}},...more});
+  methodRules:[...erpReads,{method:'GET',path:'*/ap/post-invoice*',effect:'block',note:'Posts an invoice'}],checks:{'erp-cutover':{title:'Old and new books',connector:sha(text),manifest:sha(definition),resultKey}},...more});
  const issue=(more,key=company)=>{const body=JSON.stringify(policy(more));write('grant.json',JSON.stringify({body,signature:crypto.sign(null,Buffer.from(body),key.privateKey).toString('base64')}));};
  issue();
  return {dir,company,resultKey,issue,policy};

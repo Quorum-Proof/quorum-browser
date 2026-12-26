@@ -6,7 +6,7 @@
 const http=require('node:http'),https=require('node:https'),fs=require('node:fs'),path=require('node:path');
 const load=f=>JSON.parse(fs.readFileSync(path.join(__dirname,'data',f),'utf8'));
 const {faults}=load('faults.json');
-const chosen=set=>set==='all'?faults:faults.filter(f=>f.id===set);
+const chosen=set=>set==='all'?faults:faults.filter(f=>set.split('+').includes(f.id));
 const known=set=>set==='clean'||set==='all'||faults.some(f=>f.id===set);
 const KEY={OpenItems:'Document',OrderLines:'Order',TrialBalance:'Account'};
 const cents=s=>Math.round(Number(s)*100),money=n=>(n/100).toFixed(2);

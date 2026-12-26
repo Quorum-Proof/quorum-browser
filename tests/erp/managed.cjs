@@ -2,6 +2,7 @@
 // One command: npm run managed. Sets up a made-up company policy folder and a log
 // system on this machine, then runs the browser through what an administrator would
 // try: a normal day, a rollback, a missing policy, a stop file, a dead log system.
+// A second argument names a folder with another check program to use for the books.
 const {spawn,execFileSync}=require('node:child_process'),https=require('node:https'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {build}=require('./sample-policy.cjs'),{checkCopy}=require('../../app/lib/siem.cjs'),{verifyReceipt}=require('../../app/lib/tieout.cjs');
 const root=path.join(__dirname,'..','..'),out=path.resolve(process.argv[2]||path.join(root,'artifacts','managed')),work=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'qb-managed-suite-'))),began=Date.now();
@@ -31,7 +32,7 @@ const four=async jobs=>{const out=[];let next=0;await Promise.all(Array.from({le
 const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,detail});console.log((ok?'PASS  ':'FAIL  ')+name+(ok||!detail?'':'  '+(typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,600)));};
 (async()=>{
  // A normal day under a company policy.
- const logs=await collector(),day=folder('work',{},{right:'F01'}),exporting={activityExport:{endpoint:logs.url+'/in',outbox:true,required:true}};
+ const logs=await collector(),day=folder('work',{},{right:'F01+F02',from:process.argv[3]&&path.resolve(process.argv[3])}),exporting={activityExport:{endpoint:logs.url+'/in',outbox:true,required:true}};
  day.p.issue(exporting);const next=path.join(work,'version-8.json');
  {const held=fs.readFileSync(path.join(day.p.dir,'grant.json'));day.p.issue({...exporting,policyVersion:8});fs.copyFileSync(path.join(day.p.dir,'grant.json'),next);fs.writeFileSync(path.join(day.p.dir,'grant.json'),held);}
  const main=await browser('work',{...day.rig,next,picture:true}),f=main.result?.facts||{};
@@ -41,7 +42,7 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,detail});con
  say(f.ownKey&&f.version===7,'The policy is signed with the company key, not ours',f);
  say(f.privateTabs===0&&f.stillReadOnly===true,'Private tabs are off and the person cannot loosen the rules',f);
  say(f.screens?.verdict==='match'&&f.screens.differences===0,'Both screens agree on '+f.screens?.values+' values',f.screens);
- say(f.books?.ties===false&&f.books.complete&&JSON.stringify(f.books.broken?.map(b=>b.slice(0,2)))==='[["INV|10422","amount"],["","total amount"],["","open total"]]','The books behind the new screen are 47 cents short, and the check says so',f.books);
+ say(f.books?.ties===false&&f.books.complete&&JSON.stringify(f.books.broken?.map(b=>b.slice(0,2)))==='[["INV|10422","amount"],["INV|10424","customer"],["","total amount"],["","open total"]]','The books behind the new screen are 47 cents short and name a customer that does not exist, and the check says so',f.books);
  let receipt=null;try{receipt=verifyReceipt(fs.readFileSync(path.join(out,'receipt.json'),'utf8'),day.p.resultKey);}catch(e){receipt=e.message;}
  say(receipt?.schema,'The receipt checks out offline with only the public key',receipt);
  say(f.stopped?.includes('Request body holds a write')&&f.wrote===0,'Hidden writes are stopped and none reached the server',f);
@@ -76,5 +77,7 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,detail});con
  logs.stop();
  const good=checks.filter(x=>x.ok).length,ok=good===checks.length;
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({ok,checks,facts:f,seconds:Math.round((Date.now()-began)/100)/10},null,1)+'\n');
- console.log('\n'+(ok?'PASS':'FAIL')+'  '+good+' of '+checks.length+' checks, '+Math.round((Date.now()-began)/100)/10+' seconds');process.exit(ok?0:1);
-})().catch(e=>{console.error(e);process.exit(1);});
+ console.log('\n'+(ok?'PASS':'FAIL')+'  '+good+' of '+checks.length+' checks, '+Math.round((Date.now()-began)/100)/10+' seconds');
+ // The process ends by itself, so no output is cut off.
+ process.exitCode=ok?0:1;
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -35,7 +35,7 @@ t('screens that agree do not hide books that differ',()=>{
 t('an answer counts only when it is signed, fresh and for this question',()=>{
  const q=ask(),rows=agree(q.text),other=crypto.generateKeyPairSync('ed25519');
  for(const [signed,words] of [[reply(q.text,rows,{},other),/signature/],[{...reply(q.text,rows),body:reply(q.text,rows).body.replace('1234.5','1234.6')},/signature/],[reply(q.text,rows,{manifest:'b'.repeat(64)}),/different check/],[reply(q.text,rows,{check:'other'}),/different check/],[reply(q.text,rows,{product:'Something else'}),/different check/],
-  [reply(ask().text,rows),/different question/],[reply(q.text,rows,{issued:new Date(Date.now()+3600000).toISOString()}),/time/],[reply(q.text,rows,{issued:'2020-01-01T00:00:00Z'}),/time/],[reply(q.text,rows.slice(1)),/not answered/],[reply(q.text,rows.map(()=>({left:'<b>5</b>',right:null}))),/expected form/],[reply(q.text,rows.map(()=>({}))),/expected form/],
+  [reply(ask().text,rows),/different question/],[reply(q.text,rows,{issued:new Date(Date.now()+3600000).toISOString()}),/time/],[reply(q.text,rows,{issued:'2020-01-01T00:00:00Z'}),/time/],[reply(q.text,rows.slice(1)),/not answered/],[reply(q.text,rows.map(()=>({left:'<b>5</b>',right:null}))),/expected form/],[reply(q.text,rows.map(()=>({}))),/expected form/],[reply(q.text,rows.map(()=>null)),/covers none/],
   [reply(q.text,rows,{evidence:{}}),/evidence/],[reply(q.text,rows,{job:'../../x'}),/evidence/],[{...reply(q.text,rows),extra:1},/expected form/],[null,/expected form/],[{},/expected form/]])assert.throws(()=>answer(q.text,signed,pub),words);
 });
 t('a receipt checks out offline, and no single byte of it can change',()=>{
@@ -44,6 +44,10 @@ t('a receipt checks out offline, and no single byte of it can change',()=>{
  const raw=Buffer.from(file);let refused=0;
  for(let i=0;i<raw.length;i++){const b=Buffer.from(raw);b[i]^=1;try{verifyReceipt(b.toString('latin1'),pub);}catch{refused++;}}
  assert.equal(refused,raw.length);assert.ok(raw.length>2000);
+});
+t('a value outside the check is counted apart and never looks checked',()=>{
+ const q=ask(),rows=agree(q.text).map((r,i)=>JSON.parse(q.text).claims[i].field==='date'?null:r),r=join(q.text,reply(q.text,rows),pub);
+ assert.deepEqual([r.ties,r.values,r.outside,r.broken],[true,4,2,0]);assert.ok(r.rows.filter(x=>x.field==='date').every(x=>x.ties===null&&x.books===null));assert.ok(verifyReceipt(seal(r),pub));
 });
 t('blank and zero are one value, numbers compare as numbers',()=>{for(const [a,b,want] of [[null,'0',true],[null,'0 USD',true],[null,null,true],[null,'5',false],['5 USD','5',true],['5 USD','5 CAD',false],['C|1','C|1',true],['C|1','C|2',false]])assert.equal(sameValue(a,b),want,a+' '+b);});
 t('only the pinned program can answer',{skip:process.platform==='win32'&&'the sample program is a script'},async()=>{

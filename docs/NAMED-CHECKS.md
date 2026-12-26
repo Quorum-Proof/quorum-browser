@@ -8,7 +8,7 @@ The browser takes the document numbers, amounts, quantities and dates it read fr
 npm run managed
 ```
 
-This runs a made-up example. Both screens agree on 100 values. The books behind the new system are 47 cents short, and the check finds it.
+This runs a made-up example. Both screens agree on 110 values. The books behind the new system are 47 cents short and name a customer that does not exist, and the check finds both. To try it by hand, run `npm run demo`, choose **Compare**, then open **Managed** and choose **Old and new books**.
 
 ## In the policy
 
@@ -51,7 +51,7 @@ One JSON object on standard output, `{"body": "...", "signature": "..."}`. `body
  "rows":[{"left":"1234.5 USD","right":"1234.03 USD"}]}
 ```
 
-`rows` has one entry for each claim, in the same order: the value in the left books and the value in the right books. `request_sha256` is the hash of the line it received. `passed` is the program's own result over all the books it checked.
+`rows` has one entry for each claim, in the same order: the value in the left books and the value in the right books. An entry of `null` means the check does not cover that value. The receipt counts those apart, so they never look checked. `request_sha256` is the hash of the line it received. `passed` is the program's own result over all the books it checked.
 
 The browser refuses the answer if the signature, the check, the definition, the question or the time does not fit, or if a value is missing or malformed. It never takes `passed` as proof that the values tie. If the values tie but `passed` is false, the receipt says so.
 

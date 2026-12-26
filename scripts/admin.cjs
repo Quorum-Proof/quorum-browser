@@ -25,8 +25,8 @@ const jobs={
  receipt(file,key){
   const r=verifyReceipt(read(file),single(key));
   console.log('PASS  The receipt is genuine and unchanged. SHA-256 '+hash(read(file)));
-  console.log((r.ties?'The screens and the books agree on all '+r.values+' values.':r.broken?r.broken+' of '+r.values+' values do not tie.':'The values tie, but the check itself did not pass.')+(r.complete?'':' Part of the pages could not be read.'));
-  for(const x of r.rows.filter(x=>!x.ties))console.log('  '+[x.key.replaceAll('|','-'),x.line&&'line '+x.line,x.field].filter(Boolean).join(' ')+'  left screen '+x.left+', left books '+x.books.left+', right screen '+x.right+', right books '+x.books.right);
+  console.log((r.ties?'The screens and the books agree on all '+r.values+' values.':r.broken?r.broken+' of '+r.values+' values do not tie.':'The values tie, but the check itself did not pass.')+(r.outside?' '+r.outside+' other values are outside this check.':'')+(r.complete?'':' Part of the pages could not be read.'));
+  for(const x of r.rows.filter(x=>x.ties===false))console.log('  '+[x.key.replaceAll('|','-'),x.line&&'line '+x.line,x.field].filter(Boolean).join(' ')+'  left screen '+x.left+', left books '+x.books.left+', right screen '+x.right+', right books '+x.books.right);
  },
  log(copy,local){
   const text=read(local),r=checkCopy(read(copy),text);let chain='';

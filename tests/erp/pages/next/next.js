@@ -31,7 +31,7 @@ class Screen extends HTMLElement{
    const grid=()=>document.createElement('erp-grid'),strip=el('div',{class:'facts'});panel('',strip);
    for(const [n,v] of [['Open receivables',facts.OpenReceivables],['Open orders',facts.OpenOrders],['Last posted entry',facts.LastEntry],['As of',facts.AsOf]]){const f=document.createElement('erp-field');strip.append(f);f.show(n,v);}
    const a=grid(),b=grid(),c=grid();
-   panel('Open items',a);a.show([{name:'Document',from:'Document'},{name:'Sold to',from:'Customer'},{name:'Document date',from:'DocumentDate'},{name:'Due date',from:'DueDate'},{name:'Open amount',from:'Amount',number:true},{name:'Currency',from:'Currency'}],items,['Total','','','',facts.OpenReceivables,'']);
+   panel('Open items',a);a.show([{name:'Document',from:'Document'},{name:'Sold to',from:'Customer'},{name:'Document date',from:'DocumentDate'},{name:'Due date',from:'DueDate'},{name:'Open amount',from:'Amount',number:true},{name:'Currency',from:'Currency'},{name:'Status',from:'Status'}],items,['Total','','','',facts.OpenReceivables,'','']);
    panel('Order lines',b);b.show([{name:'Order',from:'Order'},{name:'Line',from:'Line'},{name:'Item',from:'Item'},{name:'Quantity',from:'Quantity',number:true},{name:'Unit',from:'Unit'},{name:'Unit price',from:'Price',number:true},{name:'Extended',from:'Extended',number:true}],lines);
    panel('Trial balance',c);c.show([{name:'Account',from:'Account'},{name:'Name',from:'Name'},{name:'Debit',from:'Debit',number:true},{name:'Credit',from:'Credit',number:true}],books,['Total','',facts.TotalDebit,facts.TotalCredit]);
   }catch{panel('',el('p',{class:'gone'},'The data for this screen did not load.'));}

@@ -15,6 +15,7 @@
    "smoke": "electron . --qb-self-test",
    "erp": "node tests/erp/run.cjs",
    "managed": "node tests/erp/managed.cjs",
+   "demo": "node tests/erp/demo.cjs",
    "sbom": "node scripts/sbom.cjs",
    "package": "node scripts/package.cjs"
  },
