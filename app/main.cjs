@@ -364,7 +364,8 @@ async function captureVisible(contents){
  for(let attempt=0;attempt<4;attempt++){
    if(contents.isDestroyed())break;
    try{
-     const image=await contents.capturePage(undefined,{stayAwake:true});
+     // A window the system is not drawing can leave this unanswered.
+     const image=await Promise.race([contents.capturePage(undefined,{stayAwake:true}),new Promise((_,no)=>setTimeout(no,2500))]);
      if(!image.isEmpty())return image;
    }catch{}
    await new Promise(resolve=>setTimeout(resolve,150));

@@ -14,9 +14,10 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
  win.setSize(1680,1040);win.showInactive();
  const server=await start({cases}),out=process.env.QB_ERP_OUT||'';
  const part=(process.argv.find(a=>a.startsWith('--qb-part='))||'').slice(10),began=Date.now();
- const step=s=>{if(process.env.QB_ERP_TRACE)process.stderr.write('TRACE '+part+' '+(Date.now()-began)+' ms '+s+'\n');};
+ let at='';const step=s=>{at=s;if(process.env.QB_ERP_TRACE)process.stderr.write('TRACE '+part+' '+(Date.now()-began)+' ms '+s+'\n');};
+ const limit=setTimeout(()=>{process.stderr.write('SELFTEST FAIL stuck at '+at+'\n');process.exit(1);},45000);
  const now=()=>tabs.get(snapshot().active),page=()=>now()?.view?.webContents,ui=s=>win.webContents.executeJavaScript(s);
- const until=async(fn,what,ms=9000)=>{const end=Date.now()+ms;do{if(await fn())return;await sleep(40);}while(Date.now()<end);throw Error('Timed out waiting for '+what);};
+ const until=async(fn,what,ms=9000)=>{const end=Date.now()+ms;do{if(await Promise.race([fn(),sleep(Math.max(1,end-Date.now()))]))return;await sleep(40);}while(Date.now()<end);throw Error('Timed out waiting for '+what);};
  const visit=async(url,ready)=>{
   await doAction('visit',url);
   await until(()=>now().error||page()?.getURL()===url&&(!now().loading||ready==='early'),'navigation to '+url);
@@ -27,8 +28,9 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
  const settings={engine:'DuckDuckGo',remember:false,allow:'127.0.0.1',block:'',httpsOnly:false,readOnly:true,shields:true,downloads:false,exportFiles:true};
  const rules=methodRules([...erpReads,{method:'GET',path:'*/ap/post-invoice*',effect:'block',note:'Posts an invoice'}]);
  const result={ok:false,reader:[],clean:[],faults:[],together:null,controls:[],shots:[]};
- async function shoot(name){
-  if(!out)return;
+ // Pictures are for people. A missing one is noted and never changes the result.
+ const shoot=name=>out?picture(name).catch(e=>{result.noPicture=[...(result.noPicture||[]),name+'. '+e.message];}):null;
+ async function picture(name){
   await ui("document.getElementById('notice').hidden=true;document.getElementById('contents').scrollTop=0");
   await sleep(350);
   const px=async wc=>nativeImage.createFromBuffer((await captureVisible(wc)).toPNG()),base=await px(win.webContents);
@@ -114,6 +116,6 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
   const plain=await Promise.all([...tabs.values()].filter(t=>t.view).map(t=>t.view.webContents.executeJavaScript('document.body.innerText')));
   result.controls.push({name:'Plain page text, as read before, holds no invoice from either system',ok:plain.length===2&&plain.every(s=>!/INV-?10422/.test(s))});
   result.ok=result.clean.length===3&&result.clean.every(r=>r.ok&&!r.falseAlarms)&&result.faults.length===12&&result.faults.every(f=>f.caught&&!f.surprise.length)&&!result.together.missed.length&&!result.together.surprise.length&&result.controls.every(c=>c.ok);
- }finally{server.stop();}
+ }finally{clearTimeout(limit);server.stop();}
  return result;
 };

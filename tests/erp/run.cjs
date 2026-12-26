@@ -8,7 +8,7 @@ fs.mkdirSync(out,{recursive:true});
 // The two parts share nothing, so they run at the same time.
 const part=name=>new Promise(done=>{
  const child=spawn(require('electron'),['.','--qb-self-test','--qb-erp-suite','--qb-part='+name],{cwd:root,env:{...process.env,QB_ERP_OUT:out,QB_ERP_TRACE:'1'}});
- let text='',log='';const timer=setTimeout(()=>child.kill('SIGKILL'),90000);
+ let text='',log='';const timer=setTimeout(()=>child.kill('SIGKILL'),55000);
  child.stdout.on('data',b=>{text+=b;});child.stderr.on('data',b=>{log+=b;});
  child.on('close',code=>{
   clearTimeout(timer);
@@ -27,6 +27,7 @@ Promise.all([part('reader'),part('screens')]).then(([a,r])=>{
  console.log('\nPlanted faults, one at a time');for(const f of r.faults){const e=f.evidence;say(f.caught&&!f.surprise.length,f.id,f.title+'.',typeof e==='string'?e:e?.reason?e.method+' stopped. '+e.reason:[e?.row,e?.column,e?.what].filter(Boolean).join(', '),...f.surprise.map(s=>'UNEXPECTED '+s));}
  console.log('\nAll twelve together');say(!r.together.missed.length&&!r.together.surprise.length,r.together.caught.length+' of 12 caught',r.together.surprise.length+' unexpected',r.together.wroteToServer+' writes reached the server',...r.together.missed.map(x=>'MISSED '+x),...r.together.surprise.map(x=>'UNEXPECTED '+x));
  console.log('\nControls, with a protection removed');for(const c of r.controls)say(c.ok,c.name);
+ for(const s of r.noPicture||[])console.log('\nNo picture of '+s);
  console.log('\n'+(r.ok?'PASS':'FAIL')+'  '+r.faults.filter(f=>f.caught).length+' of 12 faults caught, '+r.clean.reduce((n,c)=>n+c.falseAlarms,0)+' false alarms in '+r.clean.length+' clean runs, '+r.reader.filter(c=>c.ok).length+' of '+r.reader.length+' reader checks, '+r.seconds+' seconds');
  process.exit(r.ok?0:1);
 });
