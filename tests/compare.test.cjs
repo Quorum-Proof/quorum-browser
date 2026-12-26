@@ -105,3 +105,37 @@ t('one random change in 2,000 random ledgers is always found on its own document
  }
  assert.deepEqual([...kinds].sort(),['currency','duplicate-row','missing-row','sign-flip','value']);
 });
+t('the same number in two tables is two things',()=>{
+ const p=(text,...head)=>({text,head}),kinds=c=>c.typed.discrepancies.map(d=>[d.kind,d.key,d.field].filter(Boolean).join(' '));
+ const io=(a,b)=>p('Invoice\tAmount\n1200\t'+a+'\nOrder\tAmount\n1200\t'+b,0,2);
+ assert.deepEqual(kinds(compare(io('5.00','9.00'),io('9.00','5.00'))),['value 1200 Amount','value 1200 Amount']);
+ assert.equal(compare(io('5.00','9.00'),p('Order\tAmount\n1200\t9.00\nInvoice\tAmount\n1200\t5.00',0,2)).verdict,'match','tables in another order are fine');
+ assert.equal(compare('Account\tBalance\n1200\t9.00\nOrder\tAmount\n1200\t5.00','Account\tBalance\n1200\t5.00\nOrder\tAmount\n1200\t9.00').verdict,'different','also without marked headers');
+ const lb=(a,b)=>p('Customer\tLimit\nC-1\t'+a+'\nCustomer\tBalance\nC-1\t'+b,0,2);
+ assert.deepEqual(kinds(compare(lb('100.00','50.00'),lb('50.00','100.00'))),['value C-1 Limit','value C-1 Balance']);
+ const one='Document\tAmount\nINV-1\t5.00\nINV-2\t6.00',two='Document\tAmount\nINV-1\t5.00\nDocument\tAmount\nINV-2\t6.00';
+ assert.equal(compare(p(one,0),p(two,0,2)).verdict,'match','one table may be split in two');assert.equal(compare(p(one,0),p(two.replace('6.00','6.01'),0,2)).verdict,'different');
+ const totals=compare('Total: 5.00\nTotal: 9.00','Total: 9.00\nTotal: 5.00');assert.equal(totals.verdict,'incomplete');assert.match(totals.typed.unpaired[0],/another order/);
+});
+t('page counters and versions are not business values, but a page total is',()=>{
+ same('counters','Total: 5.00\nShowing 1 to 20 of 340\nPage 1 of 17\nVersion 12.4\nSigned in as A. Reyes 4:31 PM','Total: 5.00\nShowing 1 to 25 of 340\nPage 1 of 14\nVersion 12.5\nSigned in as A. Reyes 4:32 PM');
+ for(const label of ['Page total','Release amount','Session fee','Build cost'])assert.equal(compare(label+': 500.00',label+': 501.00').verdict,'different',label);
+});
+t('two tables with random numbers in common: every swap between them is found',()=>{
+ for(let seed=1;seed<=500;seed++){
+  const rnd=random(seed*31),n=1+Math.floor(rnd()*6),ids=Array.from({length:n},(_,i)=>1000+i*7),cents=()=>1+Math.floor(rnd()*1e6),a=ids.map(cents),b=ids.map(cents),k=Math.floor(rnd()*n);
+  if(a[k]===b[k])continue;
+  const make=(x,y)=>({text:['Invoice\tAmount',...ids.map((d,i)=>d+'\t'+(x[i]/100).toFixed(2)),'Order\tAmount',...ids.map((d,i)=>d+'\t'+(y[i]/100).toFixed(2))].join('\n'),head:[0,n+1]});
+  assert.equal(compare(make(a,b),make(a,b)).verdict,'match','seed '+seed);
+  const x=[...a],y=[...b];[x[k],y[k]]=[y[k],x[k]];const c=compare(make(a,b),make(x,y));
+  assert.equal(c.verdict,'different','seed '+seed);assert.equal(c.typed.count,2,'seed '+seed);
+ }
+});
+t('a page built to be slow is answered in time and never called a match',()=>{
+ const rows=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('\n'),H1='Account\tAmount\n';
+ for(const [name,l,r] of [['numbers that never match',rows(70000,()=>'1'),rows(70000,()=>'2')],['one label, many values',rows(9000,i=>'Total: '+i+'.01'),rows(9000,i=>'Total: '+i+'.02')],['many labels',rows(6000,i=>'Label a'+i+'x: 5.00'),rows(6000,i=>'Label b'+i+'x: 5.00')],
+  ['one account, all lines different',H1+rows(9000,i=>'1200\t'+i+'.01'),H1+rows(9000,i=>'1200\t'+i+'.02')],['all documents unknown',H1+rows(8000,i=>'INV-'+i+'\t5.00'),H1+rows(8000,i=>'CM-'+(i+90000)+'\t5.00')],['many small tables',rows(5000,i=>'Document\tAmount\nINV-'+i+'\t5.00'),rows(5000,i=>'Document\tAmount\nINV-'+i+'\t6.00')],
+  ['many different headers',rows(3000,i=>'Document\tAmount a'+i+'\nINV-1\t5.00'),rows(3000,i=>'Document\tAmount b'+i+'\nINV-1\t6.00')],['open brackets','('.repeat(150000)+'1','('.repeat(150000)+'2'],['one long line','1,'.repeat(75000),'2,'.repeat(75000)]]){
+  const began=Date.now(),c=compare(l,r),ms=Date.now()-began;assert.notEqual(c.verdict,'match',name);assert.ok(ms<3000,name+' took '+ms+' ms');
+ }
+});

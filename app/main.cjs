@@ -108,9 +108,16 @@ function bodyOf(parts){
 }
 // A write that was stopped is shown on its tab and recorded once per page.
 const WRITES=new Set(['Blocked by method rule','Read-only method policy','Request body holds a write','Request body could not be checked','Batch reaches another site','WebSockets unavailable in read-only mode','Unreadable request path','Method override header']);
+const unseen=new Set();
 function refused(t,req,reason){
- if(!t||!WRITES.has(reason))return;
+ if(!WRITES.has(reason))return;
  let path='';try{path=new URL(req.url).pathname.slice(0,120);}catch{}
+ if(!t){
+  // A background worker has no tab to show it on. Record it, once for each address.
+  const key=req.method+path+reason;
+  if(!unseen.has(key)&&unseen.size<200){unseen.add(key);note('blocked',reason,req.url);}
+  return;
+ }
  t.refused=t.refused||[];
  const same=t.refused.find(x=>x.method===req.method&&x.path===path&&x.reason===reason);
  if(same){same.count++;return;}
