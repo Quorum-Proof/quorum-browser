@@ -1,4 +1,5 @@
 use anvil_lanes::Want;
+use anvil_net::AllowHost;
 use anvil_types::{Viewport, WaitUntil};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -9,6 +10,7 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 20_000;
 const MAX_TIMEOUT_MS: u64 = 3_600_000;
 const MAX_DIMENSION: f32 = 16_384.0;
 const MAX_SCALE: f32 = 8.0;
+const MAX_ALLOW_HOSTS: usize = 16;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -25,7 +27,7 @@ pub enum Command {
     Serve(ServeOptions),
     Mcp,
     Prove { quantity:u32, frames:bool, summary:bool },
-    Run { input: String, web: bool, frames: bool },
+    Run { input: String, web: bool, frames: bool, allow_hosts: Vec<AllowHost> },
     Doctor {
         json: bool,
     },
@@ -75,6 +77,7 @@ pub struct PageOptions {
     pub main_only: bool,
     pub proxy: Option<String>,
     pub allow_private: bool,
+    pub allow_hosts: Vec<AllowHost>,
     pub user_agent: Option<String>,
     pub json: bool,
 }
@@ -91,6 +94,7 @@ impl Default for PageOptions {
             main_only: false,
             proxy: None,
             allow_private: false,
+            allow_hosts: Vec::new(),
             user_agent: None,
             json: false,
         }
@@ -126,6 +130,8 @@ pub struct ServeOptions {
     pub token: Option<String>,
     /// Pages may reach this machine and the local network. Off: a page can then probe them.
     pub allow_private: bool,
+    /// Private hosts pages may reach by name. Everything else on the local network stays closed.
+    pub allow_hosts: Vec<AllowHost>,
     /// The only folder (with its subfolders) downloads may be written to. None: downloads are refused.
     pub downloads: Option<std::path::PathBuf>,
 }
@@ -136,9 +142,17 @@ impl Default for ServeOptions {
             port: DEFAULT_CDP_PORT,
             token: None,
             allow_private: false,
+            allow_hosts: Vec::new(),
             downloads: None,
         }
     }
+}
+
+/// What pages may reach beyond the public internet.
+#[derive(Debug, Clone, Default)]
+pub struct Reach {
+    pub private: bool,
+    pub hosts: Vec<AllowHost>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,18 +220,25 @@ where
             Ok(Command::Prove{quantity:quantity.unwrap_or(8),frames,summary})
         }
         "run" => {
-            let (mut input,mut web,mut frames) = (None, false, false);
-            for arg in &raw[1..] {
-                match arg.as_str() {
+            let (mut input,mut web,mut frames,mut allow_hosts) = (None, false, false, Vec::new());
+            let args = &raw[1..];
+            let mut i = 0;
+            while i < args.len() {
+                match args[i].as_str() {
                     "-h" | "--help" => return Ok(Command::Help(Some("run".into()))),
                     "--web" if !web => web = true,
                     "--frames" if !frames => frames = true,
+                    a if is_allow_host(a) => take_allow_host(args, &mut i, &mut allow_hosts)?,
                     name if input.is_none() && (!name.starts_with('-') || name == "-") => input = Some(name.to_string()),
-                    _ => return Err(UsageError::new("Use anvil run [--web] [--frames] FILE or -".to_string())),
+                    _ => return Err(UsageError::new("Use anvil run [--web [--allow-host HOST[:PORT]]] [--frames] FILE or -".to_string())),
                 }
+                i += 1;
+            }
+            if !web && !allow_hosts.is_empty() {
+                return Err(UsageError::new("`--allow-host` needs `--web`. An offline workflow has no network."));
             }
             let input = input.ok_or_else(|| UsageError::new("Provide a workflow file or - for stdin.".to_string()))?;
-            Ok(Command::Run { input, web, frames })
+            Ok(Command::Run { input, web, frames, allow_hosts })
         }
         "mcp" => {
             parse_empty_cmd("mcp", &raw[1..]).map(|()| Command::Mcp)
@@ -296,6 +317,8 @@ fn parse_serve(args: &[String]) -> Result<ServeOptions, UsageError> {
             opts.token = Some(val.to_string());
         } else if a == "--allow-private" {
             opts.allow_private = true;
+        } else if is_allow_host(a) {
+            take_allow_host(args, &mut i, &mut opts.allow_hosts)?;
         } else if a == "--downloads" || a.starts_with("--downloads=") {
             let val = match a.strip_prefix("--downloads=") { Some(v) => v.to_string(), None => take_value(args, &mut i, a)? };
             let p = std::path::PathBuf::from(&val);
@@ -307,11 +330,11 @@ fn parse_serve(args: &[String]) -> Result<ServeOptions, UsageError> {
             opts.downloads = Some(p);
         } else if a == "-h" || a == "--help" {
             return Err(UsageError::new(
-                "Usage: anvil serve [--port 9477] [--token TOKEN] [--allow-private] [--downloads DIR]. Run `anvil help serve` for details.",
+                "Usage: anvil serve [--port 9477] [--token TOKEN] [--allow-host HOST[:PORT]] [--allow-private] [--downloads DIR]. Run `anvil help serve` for details.",
             ));
         } else {
             return Err(UsageError::new(format!(
-                "Unknown option `{a}` for `serve`. Supported: --port PORT, --token TOKEN, --allow-private, --downloads DIR."
+                "Unknown option `{a}` for `serve`. Supported: --port PORT, --token TOKEN, --allow-host HOST[:PORT], --allow-private, --downloads DIR."
             )));
         }
         i += 1;
@@ -475,6 +498,8 @@ fn parse_page_cmd(kind: PageCmd, args: &[String]) -> Result<Command, UsageError>
                 opts.proxy = Some(validate_proxy(val)?);
             } else if a == "--allow-private" {
                 opts.allow_private = true;
+            } else if is_allow_host(a) {
+                take_allow_host(args, &mut i, &mut opts.allow_hosts)?;
             } else if a == "--user-agent" {
                 let val = take_value(args, &mut i, a)?;
                 if val.is_empty() {
@@ -567,6 +592,25 @@ fn take_value(args: &[String], i: &mut usize, flag: &str) -> Result<String, Usag
     }
     *i += 1;
     Ok(args[*i].clone())
+}
+
+fn is_allow_host(arg: &str) -> bool {
+    arg == "--allow-host" || arg.starts_with("--allow-host=")
+}
+
+fn take_allow_host(args: &[String], i: &mut usize, into: &mut Vec<AllowHost>) -> Result<(), UsageError> {
+    let raw = match args[*i].strip_prefix("--allow-host=") {
+        Some(v) => v.to_string(),
+        None => take_value(args, i, "--allow-host")?,
+    };
+    let host = AllowHost::parse(&raw).map_err(|e| UsageError::new(e.message))?;
+    if into.len() >= MAX_ALLOW_HOSTS {
+        return Err(UsageError::new(format!("Name at most {MAX_ALLOW_HOSTS} hosts with `--allow-host`.")));
+    }
+    if !into.contains(&host) {
+        into.push(host);
+    }
+    Ok(())
 }
 
 fn non_empty_path(val: &str, flag: &str) -> Result<PathBuf, UsageError> {
@@ -719,13 +763,14 @@ fn validate_proxy(raw: &str) -> Result<String, UsageError> {
 pub fn help_text(topic: Option<&str>) -> &'static str {
     match topic {
         Some("serve") => {
-            "Usage: anvil serve [--port 9477] [--token TOKEN] [--allow-private] [--downloads DIR]\n\
+            "Usage: anvil serve [--port 9477] [--token TOKEN] [--allow-host HOST[:PORT]] [--allow-private] [--downloads DIR]\n\
              \n\
              Starts the Chrome DevTools Protocol server on 127.0.0.1 so Playwright and\n\
              Puppeteer can connect. Port 9222 is blocked because it belongs to the owner's Chrome.\n\
              Each browser context has its own cookies, cache and storage. Downloads go only to the\n\
              folder a client names, and only inside DIR. Without --downloads every download is refused and the sandbox\n\
-             lets the server write nowhere. For Playwright, which picks a temp folder: --downloads /tmp\n"
+             lets the server write nowhere. For Playwright, which picks a temp folder: --downloads /tmp\n\
+             --allow-host opens one private host by name. --allow-private opens all of them.\n"
         }
         Some("open") => {
             "Usage: anvil open [OPTIONS] URL\n\
@@ -749,7 +794,7 @@ pub fn help_text(topic: Option<&str>) -> &'static str {
         Some("demo")=> "Usage: anvil demo [1-23]\nReplay a synthetic reservation offline. The comparison runs twice with the same quantity.\n",
         Some("prove")=> "Usage: anvil prove [1-23] [--frames]\nRun two offline stock checks. Success requires finding exactly one planted error.\n",
         Some("run") => {
-            "Usage: anvil run [--frames] [--web] FILE|-\nRead a JSON workflow. Offline fixture pages by default. --web explicitly enables public HTTPS.\n--frames includes viewport PNGs. The JSON receipt goes to stdout. Exit 0 complete, 1 failed, 2 invalid workflow.\n"
+            "Usage: anvil run [--frames] [--web [--allow-host HOST[:PORT]]] FILE|-\nRead a JSON workflow. Offline fixture pages by default. --web explicitly enables public HTTPS.\n--allow-host opens one private staging host by name. Repeat it for more, up to 16. Every other private\naddress stays closed, and cloud metadata always does. The receipt lists the hosts that were opened.\n--frames includes viewport PNGs. The JSON receipt goes to stdout. Exit 0 complete, 1 failed, 2 invalid workflow.\n"
         }
         Some("mcp") => {
             "Usage: anvil mcp\n\
@@ -793,6 +838,7 @@ pub fn help_text(topic: Option<&str>) -> &'static str {
                --no-scripts        Disable JavaScript execution\n\
                --main-only         Extract main content only\n\
                --proxy URL         Route requests through proxy URL\n\
+               --allow-host HOST   Allow one private host by name, HOST or HOST:PORT (repeatable)\n\
                --allow-private     Allow loopback, LAN, and link-local addresses\n\
                --user-agent STR    Override the HTTP User-Agent header\n\
                --json              Emit JSON report (status, timings, errors, failed requests)\n\

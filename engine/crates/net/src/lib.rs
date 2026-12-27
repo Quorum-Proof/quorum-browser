@@ -1,4 +1,5 @@
 //! HTTP client: TLS by rustls, cookies, redirects, compression, cache, limits, private-address guard.
+mod allow;
 mod cache;
 mod cookies;
 mod decode;
@@ -12,6 +13,7 @@ mod transport;
 #[cfg(test)]
 mod tests;
 
+pub use allow::AllowHost;
 use anvil_types::*;
 use cache::{HttpCache, DEFAULT_CACHE_MAX_BYTES};
 use cookies::CookieJar;
@@ -33,8 +35,10 @@ use url::Url;
 pub struct NetConfig {
     pub user_agent: String,
     pub proxy: Option<String>,
-    /** loopback, LAN and link-local */
+    /** loopback, LAN and link-local, except cloud metadata */
     pub allow_private: bool,
+    /** private hosts opened by name, one at a time */
+    pub allow_hosts: Vec<AllowHost>,
     pub obey_robots: bool,
     pub max_body: usize,
     pub max_per_host: usize,
@@ -48,6 +52,7 @@ impl Default for NetConfig {
                 .into(),
             proxy: None,
             allow_private: false,
+            allow_hosts: vec![],
             obey_robots: false,
             max_body: 50 << 20,
             max_per_host: 6,
@@ -133,6 +138,7 @@ impl Client {
 
         let connector = GuardedConnector {
             allow_private: config.allow_private,
+            allow_hosts: config.allow_hosts.clone().into(),
             proxy: proxy.clone(),
             connect_timeout: Duration::from_millis(options.connect_timeout_ms.max(1)),
             target_tls,

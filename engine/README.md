@@ -26,6 +26,22 @@ python3 tools/flows/matrix.py examples/orders.json examples/orders.csv results -
 
 Choose fresh output names. The examples include forms, keyboard controls, tables, tabs, viewport changes and a deliberate error. The matrix runner substitutes CSV values and reports each result. The browser checks these fixtures offline. Use only authorized test pages and sample data.
 
+## Open a staging system
+
+A workflow is offline unless you add `--web`, which opens public HTTPS addresses. Private addresses stay closed. To test a staging system inside your own network, name it.
+
+```sh
+"$bin" run --web --allow-host erp-staging.example.com:8443 flow.json > result.json
+```
+
+- **One exact host.** Give a name or an address, with a port when you want only that port. Repeat the option for more hosts, up to 16. Wildcards, ranges and full URLs are refused.
+- **Nothing beside it.** Other private hosts stay closed, also when a page or a redirect on the named host points to them. A name that starts resolving to this computer is refused.
+- **Never cloud metadata.** 169.254.169.254, its IPv6 and container forms, and link-local addresses cannot be opened by any option.
+- **This computer needs a port.** Use `127.0.0.1:8443` for a local test server.
+- **The receipt says so.** `allowed_hosts` lists every private host that was opened.
+
+The page commands and `serve` take the same option. The certificate has to be trusted by this computer, so install your company authority in the system store first. Use an account with a read-only role.
+
 ## Check this build
 
 ```sh

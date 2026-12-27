@@ -1,6 +1,6 @@
 //! Real crate wiring. Keep this file small so everything else stays testable with fakes.
 
-use crate::args::{PageCmd, PageOptions};
+use crate::args::{PageCmd, PageOptions, Reach};
 use crate::run::{self, Deps, Extracted};
 use anvil_css::{InteractionState, StyleEngine};
 use anvil_extract::Options as ExtractOptions;
@@ -20,8 +20,8 @@ where
         make_page: &make_real_page,
         extract: &real_extract,
         run_lanes: &anvil_lanes::run,
-        serve_cdp: &|cfg, allow_private| anvil_cdp::serve_contexts(cfg, context_factory(allow_private)),
-        serve_mcp: &|| anvil_mcp::serve_stdio(page_factory(false)?),
+        serve_cdp: &|cfg, reach| anvil_cdp::serve_contexts(cfg, context_factory(reach)),
+        serve_mcp: &|| anvil_mcp::serve_stdio(page_factory()?),
     };
     // Not `.lock()`: page and server threads print too, and would wait for it as long as the server runs.
     let mut stdout = io::stdout();
@@ -33,6 +33,7 @@ fn make_real_page(opts: &PageOptions, kind: PageCmd) -> Result<Box<dyn PageApi>>
     let mut net_cfg = NetConfig {
         proxy: opts.proxy.clone(),
         allow_private: opts.allow_private,
+        allow_hosts: opts.allow_hosts.clone(),
         ..NetConfig::default()
     };
     if let Some(ua) = &opts.user_agent {
@@ -48,8 +49,8 @@ fn make_real_page(opts: &PageOptions, kind: PageCmd) -> Result<Box<dyn PageApi>>
     Ok(Box::new(page))
 }
 
-fn page_factory(allow_private: bool) -> Result<PageFactory> {
-    let client: Arc<dyn Fetcher> = Arc::new(Client::new(NetConfig { allow_private, ..NetConfig::default() })?);
+fn page_factory() -> Result<PageFactory> {
+    let client: Arc<dyn Fetcher> = Arc::new(Client::new(NetConfig::default())?);
     Ok(Arc::new(move || {
         let mut page = Page::new(PageConfig {
             view: Viewport::default(),
@@ -79,9 +80,9 @@ impl BrowserContext for RealContext {
     fn set_cookies(&self, all: Vec<BrowserCookie>) -> Result<()> { Fetcher::set_cookies(&*self.client, all) }
 }
 
-fn context_factory(allow_private: bool) -> ContextFactory {
+fn context_factory(reach: Reach) -> ContextFactory {
     Arc::new(move || {
-        let client = Arc::new(Client::new(NetConfig { allow_private, ..NetConfig::default() })?);
+        let client = Arc::new(Client::new(NetConfig { allow_private: reach.private, allow_hosts: reach.hosts.clone(), ..NetConfig::default() })?);
         Ok(Arc::new(RealContext { client, local: SharedLocalStorage::default() }) as Arc<dyn BrowserContext>)
     })
 }

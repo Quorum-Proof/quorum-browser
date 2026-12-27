@@ -1,3 +1,4 @@
+use crate::allow::{is_cloud_metadata, is_metadata_name, opens, opens_localhost, AllowHost};
 use anvil_types::{Error, ErrorKind, Result};
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -182,12 +183,24 @@ pub fn is_private_ip(ip: IpAddr) -> bool {
     }
 }
 
+fn refuse_metadata(ip: IpAddr, host: &str) -> Result<()> {
+    if !is_cloud_metadata(ip) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Blocked,
+        format!("blocked cloud metadata address {ip} (host {host}). No option opens it"),
+    ))
+}
+
 pub fn check_ip_allowed(
     addr: SocketAddr,
     host: &str,
     allow_private: bool,
+    allow_hosts: &[AllowHost],
     test_allowed_addr: Option<SocketAddr>,
 ) -> Result<()> {
+    refuse_metadata(addr.ip(), host)?;
     if allow_private {
         return Ok(());
     }
@@ -196,7 +209,7 @@ pub fn check_ip_allowed(
             return Ok(());
         }
     }
-    if is_private_ip(addr.ip()) {
+    if is_private_ip(addr.ip()) && !opens(allow_hosts, host, addr.port(), addr.ip()) {
         return Err(Error::new(
             ErrorKind::Blocked,
             format!(
@@ -242,19 +255,29 @@ pub fn check_host_blocked(host: &str, block_hosts: &[String]) -> Result<()> {
 }
 
 /// Checks literal IP and localhost names before dialing or forwarding to a proxy.
-pub fn precheck_target_host(host: &str, allow_private: bool) -> Result<()> {
+pub fn precheck_target_host(host: &str, port: u16, allow_private: bool, allow_hosts: &[AllowHost]) -> Result<()> {
+    let norm = normalize_host(host);
+    let literal = norm.parse::<IpAddr>().ok();
+    if let Some(ip) = literal {
+        refuse_metadata(ip, host)?;
+    }
+    if is_metadata_name(&norm) {
+        return Err(Error::new(
+            ErrorKind::Blocked,
+            format!("blocked cloud metadata name {norm}. No option opens it"),
+        ));
+    }
     if allow_private {
         return Ok(());
     }
-    let norm = normalize_host(host);
-    if is_localhost_name(&norm) {
+    if is_localhost_name(&norm) && !opens_localhost(allow_hosts, &norm, port) {
         return Err(Error::new(
             ErrorKind::Blocked,
             format!("blocked connection to private host: {norm}"),
         ));
     }
-    if let Ok(ip) = norm.parse::<IpAddr>() {
-        if is_private_ip(ip) {
+    if let Some(ip) = literal {
+        if is_private_ip(ip) && !opens(allow_hosts, &norm, port, ip) {
             return Err(Error::new(
                 ErrorKind::Blocked,
                 format!("blocked connection to private/non-global IP: {ip}"),

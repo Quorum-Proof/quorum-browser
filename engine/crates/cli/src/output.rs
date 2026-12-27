@@ -66,7 +66,7 @@ pub fn format_error(err: &Error) -> String {
         ErrorKind::Connect => "Check that the server is running and reachable from this machine.",
         ErrorKind::Tls => "Check system TLS certificates with `anvil doctor` and verify the site's certificate.",
         ErrorKind::Timeout => "Try a longer `--timeout` (for example `--timeout 60s`) or `--wait domcontentloaded`.",
-        ErrorKind::Blocked => "If you meant to open a local or LAN address, pass `--allow-private`.",
+        ErrorKind::Blocked => "To open one private host by name, pass `--allow-host HOST[:PORT]`. To open every local and LAN address, pass `--allow-private`.",
         ErrorKind::Http => "Verify the URL and inspect the response with `--json`.",
         ErrorKind::Parse => "Check that the page or input data is valid.",
         ErrorKind::Script => "Inspect script output with `--json`, or re-run with `--no-scripts`.",

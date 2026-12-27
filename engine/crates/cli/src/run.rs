@@ -1,4 +1,4 @@
-use crate::args::{self, Command, OpenOptions, PageCmd, PageOptions, ServeOptions};
+use crate::args::{self, Command, OpenOptions, PageCmd, PageOptions, Reach, ServeOptions};
 use crate::doctor;
 use crate::lanes_cfg;
 use crate::output::{
@@ -24,7 +24,7 @@ pub struct Deps<'a> {
     pub make_page: &'a dyn Fn(&PageOptions, PageCmd) -> Result<Box<dyn PageApi>>,
     pub extract: &'a dyn Fn(PageCmd, &str, &str, Viewport, bool) -> Result<Extracted>,
     pub run_lanes: &'a dyn Fn(&Job, &[Lane]) -> Result<Outcome>,
-    pub serve_cdp: &'a dyn Fn(CdpConfig, bool) -> Result<()>,
+    pub serve_cdp: &'a dyn Fn(CdpConfig, Reach) -> Result<()>,
     pub serve_mcp: &'a dyn Fn() -> Result<()>,
 }
 
@@ -62,7 +62,7 @@ where
         }
         Command::Doctor { json } => run_doctor(json, deps, stdout, stderr),
         Command::Prove { quantity,frames,summary }=>crate::flow::prove::command(quantity,frames,summary,stdout,stderr),
-        Command::Run { input, web, frames } => crate::flow::command(&input, web, frames, stdout, stderr),
+        Command::Run { input, web, frames, allow_hosts } => crate::flow::command(&input, web, frames, &allow_hosts, stdout, stderr),
         Command::Mcp => run_mcp(deps, stderr),
         Command::Serve(opts) => run_serve(opts, deps, stderr),
         Command::Open { url, opts } => run_open(&url, &opts, deps, stdout, stderr),
@@ -201,7 +201,7 @@ fn run_serve(opts: ServeOptions, deps: &Deps<'_>, stderr: &mut dyn Write) -> i32
         token: opts.token,
         download_root,
     };
-    match (deps.serve_cdp)(cfg, opts.allow_private) {
+    match (deps.serve_cdp)(cfg, Reach { private: opts.allow_private, hosts: opts.allow_hosts }) {
         Ok(()) => EXIT_OK,
         Err(e) => {
             let _ = writeln!(stderr, "{}", output::format_error(&e));

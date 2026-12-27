@@ -1,0 +1,67 @@
+# Builds and tests the workflow engine on GitHub's own machines, only when it changes.
+name: Engine
+on:
+  pull_request:
+    paths: ['engine/**', '.github/workflows/engine.yml']
+  push:
+    branches: [trunk]
+    paths: ['engine/**', '.github/workflows/engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: engine
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+jobs:
+  network:
+    name: Network rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: engine-network-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - run: cargo --version
+      - run: cargo test --locked -p anvil-net
+
+  program:
+    name: Command line and a private staging host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: engine-program-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - run: cargo test --locked -p anvil-cli -p anvil-smoke
+      - run: cargo build --locked -p anvil-cli
+      - name: The offline demo still finds the missing kit
+        run: |
+          target/debug/anvil demo 8
+          python3 tools/flows/verify.py target/debug/anvil
+      - name: One private host opens by name, and nothing beside it
+        run: |
+          address=$(hostname -I | tr ' ' '\n' | grep -E '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' | head -1)
+          echo "Private address of this machine: $address"
+          printf '%s erp-staging.test neighbor.test\n127.0.0.1 turned.test\n169.254.169.254 cloud.test\n' "$address" | sudo tee -a /etc/hosts > /dev/null
+          python3 tools/flows/allow_host.py certificate "$RUNNER_TEMP/ca" "$address"
+          sudo cp "$RUNNER_TEMP/ca/ca.crt" /usr/local/share/ca-certificates/anvil-test.crt
+          sudo update-ca-certificates
+          python3 tools/flows/allow_host.py check target/debug/anvil "$RUNNER_TEMP/ca" "$address"

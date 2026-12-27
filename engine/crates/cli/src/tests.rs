@@ -895,3 +895,68 @@ fn serve_lets_the_sandbox_write_only_the_download_root() {
     assert!(String::from_utf8_lossy(&err).contains("absolute"));
     let _ = std::fs::remove_dir(&dir);
 }
+
+#[test]
+fn allow_host_names_one_private_host_at_a_time() {
+    let cmd = args::parse_args(os_args(&["anvil", "run", "--web", "--allow-host", "ERP-staging.example.com:8443", "--allow-host=10.20.0.15", "--allow-host", "erp-staging.example.com:8443", "flow.json"])).expect("run parses");
+    let Command::Run { input, web, frames, allow_hosts } = cmd else { panic!("not a run: {cmd:?}") };
+    assert_eq!((input.as_str(), web, frames), ("flow.json", true, false));
+    assert_eq!(allow_hosts.iter().map(ToString::to_string).collect::<Vec<_>>(), ["erp-staging.example.com:8443", "10.20.0.15"]);
+
+    let cmd = args::parse_args(os_args(&["anvil", "text", "--allow-host", "[fd12::5]:8443", "https://[fd12::5]:8443/"])).expect("page command parses");
+    let Command::Page { opts, .. } = cmd else { panic!("not a page command: {cmd:?}") };
+    assert_eq!(opts.allow_hosts.len(), 1);
+    assert!(!opts.allow_private, "one named host must not open the rest");
+
+    let cmd = args::parse_args(os_args(&["anvil", "serve", "--allow-host=erp.corp"])).expect("serve parses");
+    let Command::Serve(opts) = cmd else { panic!("not serve: {cmd:?}") };
+    assert_eq!(opts.allow_hosts.len(), 1);
+    assert!(!opts.allow_private);
+
+    let many: Vec<String> = ["anvil", "run", "--web", "flow.json"].map(String::from).into_iter().chain((0..17).map(|n| format!("--allow-host=erp{n}.corp"))).collect();
+    assert!(args::parse_args(many.iter().map(OsString::from)).is_err(), "at most 16 hosts");
+}
+
+#[test]
+fn allow_host_refuses_metadata_ranges_and_offline_runs_before_anything_starts() {
+    for case in [
+        &["anvil", "run", "--allow-host", "erp.corp", "flow.json"][..],
+        &["anvil", "run", "--web", "flow.json", "--allow-host"],
+        &["anvil", "run", "--web", "--allow-host", "169.254.169.254", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host=metadata.google.internal", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host", "10.0.0.0/8", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host", "*.corp", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host", "https://erp.corp", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host", "127.0.0.1", "flow.json"],
+        &["anvil", "run", "--web", "--allow-host", "127.0.0.1:9222", "flow.json"],
+        &["anvil", "text", "--allow-host", "[fe80::1]", "https://example.com"],
+        &["anvil", "serve", "--allow-host", "0.0.0.0"],
+        &["anvil", "mcp", "--allow-host", "erp.corp"],
+    ] {
+        let p = Rc::new(RefCell::new(FakePage::default()));
+        let (code, out, err) = run_with_fake(case, p, Enforced::default());
+        assert_eq!(code, 2, "{case:?}: {err}");
+        assert!(out.is_empty() && !err.is_empty(), "{case:?}");
+    }
+}
+
+#[test]
+fn serve_passes_named_hosts_and_not_the_whole_network() {
+    let seen = RefCell::new(None);
+    let deps = Deps {
+        enter_sandbox: &|_| Ok(Enforced { files: true, syscalls: true, detail: String::new() }),
+        make_page: &|_, _| Err(Error::new(ErrorKind::Other, "should not run")),
+        extract: &|_, _, _, _, _| Err(Error::new(ErrorKind::Other, "should not run")),
+        run_lanes: &|_, _| Err(Error::new(ErrorKind::Other, "should not run")),
+        serve_cdp: &|_, reach| {
+            *seen.borrow_mut() = Some(reach);
+            Ok(())
+        },
+        serve_mcp: &|| Ok(()),
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    assert_eq!(run::execute(os_args(&["anvil", "serve", "--allow-host", "erp.corp:8443"]), &deps, &mut out, &mut err), 0);
+    let reach = seen.borrow_mut().take().expect("served");
+    assert!(!reach.private);
+    assert_eq!(reach.hosts.iter().map(ToString::to_string).collect::<Vec<_>>(), ["erp.corp:8443"]);
+}

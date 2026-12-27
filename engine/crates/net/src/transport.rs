@@ -1,3 +1,4 @@
+use crate::allow::AllowHost;
 use crate::guard::{check_ip_allowed, precheck_target_host, SharedResolver};
 use crate::proxy::{http_connect_tunnel, socks5_connect, ProxyConfig, ProxyKind};
 use anvil_types::{Error, ErrorKind, Result};
@@ -176,6 +177,7 @@ impl Connection for GuardedStream {
 #[derive(Clone)]
 pub struct GuardedConnector {
     pub allow_private: bool,
+    pub allow_hosts: Arc<[AllowHost]>,
     pub proxy: Option<ProxyConfig>,
     pub connect_timeout: Duration,
     pub target_tls: Arc<ClientConfig>,
@@ -258,7 +260,7 @@ impl GuardedConnector {
     ) -> Result<TcpStream> {
         if enforce_private_guard {
             for &addr in addrs {
-                check_ip_allowed(addr, host, self.allow_private, self.test_allowed_addr)?;
+                check_ip_allowed(addr, host, self.allow_private, &self.allow_hosts, self.test_allowed_addr)?;
             }
         }
 
@@ -274,7 +276,7 @@ impl GuardedConnector {
                                 format!("failed to inspect peer address for {host}: {e}"),
                             )
                         })?;
-                        check_ip_allowed(peer, host, self.allow_private, self.test_allowed_addr)?;
+                        check_ip_allowed(peer, host, self.allow_private, &self.allow_hosts, self.test_allowed_addr)?;
                     }
                     return Ok(stream);
                 }
@@ -295,7 +297,7 @@ impl GuardedConnector {
 
     async fn connect_direct(&self, host: &str, port: u16, is_https: bool) -> Result<GuardedStream> {
         if self.test_allowed_addr.is_none() {
-            precheck_target_host(host, self.allow_private)?;
+            precheck_target_host(host, port, self.allow_private, &self.allow_hosts)?;
         }
         // Resolve DNS once, validate every IP, and connect directly to the validated SocketAddr.
         let addrs = self.resolve_target(host, port).await?;
@@ -332,7 +334,7 @@ impl GuardedConnector {
     ) -> Result<GuardedStream> {
         // Guard target against private addresses even when using a proxy.
         if self.test_allowed_addr.is_none() {
-            precheck_target_host(target_host, self.allow_private)?;
+            precheck_target_host(target_host, target_port, self.allow_private, &self.allow_hosts)?;
         }
 
         let mut resolved_target_ip: Option<IpAddr> = None;
@@ -342,7 +344,7 @@ impl GuardedConnector {
         if need_local_resolve {
             let target_addrs = self.resolve_target(target_host, target_port).await?;
             for &addr in &target_addrs {
-                check_ip_allowed(addr, target_host, self.allow_private, self.test_allowed_addr)?;
+                check_ip_allowed(addr, target_host, self.allow_private, &self.allow_hosts, self.test_allowed_addr)?;
             }
             if proxy.kind == ProxyKind::Socks5 {
                 resolved_target_ip = target_addrs.first().map(SocketAddr::ip);
