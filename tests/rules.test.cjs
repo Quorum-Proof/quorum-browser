@@ -46,6 +46,7 @@ t('an OData batch passes only when every request inside it is a read',()=>{
   'a write beside a read':batch(part('GET OpenItems HTTP/1.1'),change),'a change set alone':batch(change),
   'a plain POST part':batch(part('POST Invoices HTTP/1.1')),'a MERGE':batch(part('MERGE Invoices(1) HTTP/1.1')),'a DELETE without a version':batch(part('DELETE Invoices(1)')),
   'a method override':batch(part('GET Invoices(1) HTTP/1.1','X-HTTP-Method: DELETE\r\n')),
+  'a method override in the address':batch(part('GET Invoices(1)?_method=DELETE HTTP/1.1')),'the same, encoded':batch(part('GET Invoices(1)?%5Fmethod=DELETE HTTP/1.1')),'the same in JSON':JSON.stringify({requests:[{id:'1',method:'GET',url:'Invoices(1)?X-HTTP-Method=DELETE'}]}),
   'no closing mark':batch(part('GET OpenItems HTTP/1.1')).replace('--batch_1--',''),'text after the end':batch(part('GET OpenItems HTTP/1.1'))+part('POST Invoices HTTP/1.1'),
   'an empty batch':'--batch_1--\r\n','no batch at all':'POST Invoices','nothing':''
  }))assert.equal(go(b),'Request body holds a write',what);
