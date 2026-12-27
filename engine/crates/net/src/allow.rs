@@ -56,7 +56,7 @@ impl AllowHost {
         }
         let loopback = ip.map_or_else(|| is_localhost_name(&host), is_loopback);
         let closed = ip.is_some_and(|ip| is_cloud_metadata(ip) || (is_private_ip(ip) && !loopback && !is_site(ip)));
-        if closed || METADATA_NAMES.contains(&host.as_str()) {
+        if closed || is_metadata_name(&host) {
             return Err(refuse("Cloud metadata, link-local and reserved addresses are never opened."));
         }
         match (loopback, port) {
@@ -135,6 +135,12 @@ fn carried(ip: Ipv6Addr) -> Option<Ipv4Addr> {
         [0x2002, hi, lo, ..] => Some(join(hi, lo)),
         _ => None,
     }
+}
+
+/// The names cloud hosts give those services. A proxy may resolve a name for us, so the address
+/// check alone would miss them.
+pub fn is_metadata_name(host: &str) -> bool {
+    METADATA_NAMES.contains(&normalize_host(host).as_str())
 }
 
 /// Services that hand out machine credentials or speak for the cloud host. AWS, Google Cloud,

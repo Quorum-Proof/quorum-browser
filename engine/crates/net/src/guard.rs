@@ -1,4 +1,4 @@
-use crate::allow::{is_cloud_metadata, opens, opens_localhost, AllowHost};
+use crate::allow::{is_cloud_metadata, is_metadata_name, opens, opens_localhost, AllowHost};
 use anvil_types::{Error, ErrorKind, Result};
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -260,6 +260,12 @@ pub fn precheck_target_host(host: &str, port: u16, allow_private: bool, allow_ho
     let literal = norm.parse::<IpAddr>().ok();
     if let Some(ip) = literal {
         refuse_metadata(ip, host)?;
+    }
+    if is_metadata_name(&norm) {
+        return Err(Error::new(
+            ErrorKind::Blocked,
+            format!("blocked cloud metadata name {norm}. No option opens it"),
+        ));
     }
     if allow_private {
         return Ok(());
