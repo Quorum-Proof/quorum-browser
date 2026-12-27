@@ -316,3 +316,63 @@ test('new rows never bypass evidence, policy, page, runtime, removal or field ch
   const { describe } = require('../scripts/rerun.cjs');
   assert.match(describe(outside), /Coverage lost: INV\|99999\/\/customer\/1/);
 });
+
+test('replaying reduced coverage never erases a previously checked total', () => {
+  const total = '//total amount/1';
+  for (const remove of [false, true]) {
+    const rows = loadRows(3);
+    const old = find(rows, total);
+    if (remove) rows.splice(rows.indexOf(old), 1);
+    else old.books = null;
+    const history = [];
+    let from = two;
+    for (const n of [3, 4, 5]) {
+      const to = receipt(n, { rows });
+      const r = make(from, to, pub, history);
+      assert.equal(r.answer, 'HOLD');
+      assert.equal(r.comparable, false);
+      assert.ok(r.bar.codes.includes('COVERAGE_LOST'));
+      assert.deepEqual(r.bar.coverage_lost, [total]);
+      assert.deepEqual(r.bar.coverage_lost_fields, ['total/total amount']);
+      assert.ok(require('../scripts/rerun.cjs').describe(r).includes(total));
+      history.push({ from, to, report: seal(r) });
+      from = to;
+    }
+    const restored = make(from, receipt(6), pub, history);
+    assert.deepEqual(restored.bar.coverage_lost, []);
+    assert.equal(restored.counts.cleared, 0);
+    assert.equal(restored.answer, 'PASS');
+    assert.equal(make(three, receipt(4), pub).answer, 'PASS');
+  }
+});
+
+test('text accounts for discrepancies in added documents and wider checks', () => {
+  const { describe } = require('../scripts/rerun.cjs');
+  const rows = loadRows(3);
+  rows.push({ ...rows[0], key: 'INV|7777', right: 'C|7777' });
+  rows[2].books = { left: rows[2].left, right: '2027-12-30' };
+  const r = make(three, receipt(4, { rows }), pub);
+  assert.equal(r.to.open, 2);
+  assert.match(describe(r), /1 new document open, 1 found by wider checks/);
+});
+
+test('CLI saves and rechecks chained reports with an external sample public key', t => {
+  const { spawnSync } = require('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'rerun-example-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  for (const [name, value] of Object.entries({ one, two, three, pub })) {
+    fs.writeFileSync(path.join(tmp, name), value, { flag: 'wx', mode: 0o600 });
+  }
+  const runCLI = (expected, ...args) => {
+    const cmd = path.resolve(__dirname, '../scripts/rerun.cjs');
+    const p = spawnSync(process.execPath, [cmd, ...args], { cwd: tmp, encoding: 'utf8' });
+    assert.equal(p.status, expected, p.stderr);
+    return p.stdout;
+  };
+  assert.match(runCLI(3, 'make', 'one', 'two', 'pub', '--out', 'a'), /HOLD/);
+  runCLI(3, 'check', 'a', 'pub');
+  assert.match(runCLI(0, 'make', 'two', 'three', 'pub', '--out', 'b', '--prev', 'a'), /PASS/);
+  runCLI(0, 'check', 'b', 'pub', '--prev', 'a');
+  runCLI(1, 'check', 'b', 'pub');
+  runCLI(2, 'check');
+});

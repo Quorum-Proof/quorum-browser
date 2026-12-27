@@ -91,7 +91,7 @@ function fieldScope({ key, field }) {
   const type = !key ? 'total' : key.includes('|') ? key.split('|', 1)[0] : 'bare';
   return type + '/' + field;
 }
-function compare(earlier, later, previous) {
+function compare(earlier, later, previous, obligations) {
   const from = earlier.info, to = later.info;
   expect(from.receipt_sha256 !== to.receipt_sha256 && from.job !== to.job &&
     earlier.request !== later.request, 'SAME_RUN');
@@ -107,10 +107,12 @@ function compare(earlier, later, previous) {
   if (from.policy !== to.policy) codes.push(to.policy < from.policy ? 'POLICY_ROLLED_BACK' : 'POLICY_VERSION_CHANGED');
   if (from.policy_sha256 !== to.policy_sha256) codes.push('POLICY_CHANGED');
   if (from.browser !== to.browser) codes.push('BROWSER_CHANGED');
-  const required = new Set(), lostFields = new Set();
-  for (const row of earlier.index.values()) {
-    if (covered(state(row))) required.add(fieldScope(row));
+  // Rebuild obligations from the verified inputs of this chain only. A missing
+  // row is still required even when neither side of the current pair lists it.
+  for (const [id, row] of earlier.index) {
+    if (covered(state(row))) obligations.set(id, fieldScope(row));
   }
+  const required = new Set(obligations.values()), lostFields = new Set();
   const ids = [...new Set([...earlier.index.keys(), ...later.index.keys()])].sort();
   const rows = ids.map(id => {
     const a = earlier.index.get(id), b = later.index.get(id);
@@ -118,15 +120,18 @@ function compare(earlier, later, previous) {
     if (!a) added.push(id);
     if (!b) removed.push(id);
     const scope = fieldScope(b || a);
-    if ((covered(before) && !covered(after)) || (after === 'outside' && required.has(scope))) {
-      lost.push(id);
-      lostFields.add(scope);
-    }
+    if (after === 'outside' && required.has(scope)) obligations.set(id, scope);
     // An added invoice under an existing check is new data, not a wider check.
     if (covered(after) && (before === 'outside' || (!a && !required.has(scope)))) gained.push(id);
     const left = values(a), right = values(b);
     return { id, label: transition(before, after, left, right), before, after, from: left, to: right };
   });
+  for (const [id, scope] of obligations) {
+    if (covered(state(later.index.get(id)))) continue;
+    lost.push(id);
+    lostFields.add(scope);
+  }
+  lost.sort();
   if (lost.length) codes.push('COVERAGE_LOST');
   // Pure additions can pass, but cannot establish a fix across different scopes.
   // Keep scope changes blocking whenever a prior difference needs confirmation.
@@ -154,16 +159,17 @@ function compare(earlier, later, previous) {
 }
 // Replay every supplied link. A prior output alone is not a trusted input.
 function make(from, to, key, history = []) {
+  const obligations = new Map();
   let previous = null, tail = null;
   for (const link of history) {
     expect(!tail || tail === link.from, 'BROKEN_CHAIN');
-    const result = compare(readRun(link.from, key), readRun(link.to, key), previous);
+    const result = compare(readRun(link.from, key), readRun(link.to, key), previous, obligations);
     expect(seal(result) === link.report, 'HISTORY_CHANGED');
     previous = sha(link.report);
     tail = link.to;
   }
   expect(!tail || tail === from, 'BROKEN_CHAIN');
-  return compare(readRun(from, key), readRun(to, key), previous);
+  return compare(readRun(from, key), readRun(to, key), previous, obligations);
 }
 function check(from, to, key, report, history = []) {
   const result = make(from, to, key, history);

@@ -28,7 +28,7 @@ All three above return 3. Exit codes for make and check are 0 for PASS, 3 for a 
 
 A new demo creates a fresh in-memory Ed25519 key and request identifiers. Only its public key is saved. The answers, evidence hashes, check counts and policy context are stand-ins. No Runtime pack, real policy, ERP, release or external approval is involved. Two builds of the fixture intentionally differ. Given identical source files and history, the comparison and text are byte reproducible.
 
-## Check receipts from the desktop test
+## Run the desktop rehearsal
 
 On macOS with the project dependencies installed, run this separately from the offline example. Pick a new output folder. The test uses Electron, a local example ledger and its own temporary profile.
 
@@ -36,11 +36,19 @@ On macOS with the project dependencies installed, run this separately from the o
 node tests/erp/managed.cjs artifacts/paired-rehearsal --sample-rerun
 ```
 
+The desktop rehearsal verifies its own results during the test. Its temporary profile and external test key are not retained as an offline verification package. To replay files with the standalone command, use the offline example above.
+
 The normal managed fixture omits check counts. Comparing two of those receipts yields HOLD with CHECK_COUNTS_MISSING even if all values agree. The optional fixture counts one comparison per synthetic ledger ID and requires the request to cover that exact set.
 
 The first run matches 70 of 74. Replacing the faulty sample ledger with the clean one produces 74 of 74. Reopening the original ledger returns to 70 of 74. The first comparison must clear four differences. The second must report four new ones and HOLD. The verifier replays the earlier comparison as part of that second check. The two outputs are `rerun.json` and `control-rerun.json`.
 
 This fixture covers all 74 values. The three-load example above covers only 46 so it can demonstrate what happens when a field leaves the check. The fixture uses a local stand-in for the system of record. It does not connect to a customer system or change the installed browser.
+
+## Comparing more than two loads
+
+Supply every previous comparison in order with `--prev`. Each covered row and each required field remains an obligation across the supplied history. If an earlier total disappears or falls outside the check, repeating that reduced load keeps the result on HOLD. Cover the total again to resolve the missing coverage. A restored row does not earn fix credit for the interval when it was absent.
+
+Without history the command compares only the two supplied receipts. It cannot know that a previous load existed. Recreate older sample reports and text files from the original receipts with this version before replaying them.
 
 ## Strict sample format
 

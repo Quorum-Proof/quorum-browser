@@ -26,7 +26,7 @@ function publicKey(file) {
   return key;
 }
 function describe(r) {
-  const c = r.counts, lost = new Set(r.bar.coverage_lost);
+  const c = r.counts;
   const lines = [
     'Synthetic rerun  |  ' + r.check + '  |  ' + r.answer,
     ...[r.from, r.to].map(v => v.asked + '   ' + v.open + ' open of ' + v.covered +
@@ -34,10 +34,14 @@ function describe(r) {
       ' of ' + (v.checks_total ?? '?') + '.'),
     r.comparable ? 'Scope matches on the recorded checks.' : 'Scope mismatch or missing evidence. No fixes credited.',
     c.cleared + ' fixed, ' + c.new + ' new, ' + c.still_open + ' persistent, ' + c.moved + ' changed.',
+    ...(c.new_document_open || c.found_by_wider_check || c.unconfirmed || c.left_check || c.gone || c.dropped
+      ? [c.new_document_open + ' new document open, ' + c.found_by_wider_check + ' found by wider checks, ' +
+        c.unconfirmed + ' unconfirmed fixes.',
+        c.left_check + ' left the check, ' + c.gone + ' missing open rows, ' + c.dropped + ' missing tied rows.']
+      : []),
     c.held + ' held, ' + c.restated + ' restated, ' + c.outside + ' outside in the row comparison.',
     ...r.bar.codes, ...r.bar.notes.map(note => 'Note: ' + note),
-    ...r.rows.filter(row => row.label === 'outside' && lost.has(row.id))
-      .map(row => 'Coverage lost: ' + row.id),
+    ...r.bar.coverage_lost.map(id => 'Coverage lost: ' + id),
     'Each list shows left screen, right screen, left books, right books.'
   ];
   for (const row of r.rows) {
