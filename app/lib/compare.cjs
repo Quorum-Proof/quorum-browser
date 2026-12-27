@@ -308,7 +308,7 @@ function typed(left,right,opts={}){
    // A long ledger under one account. Set aside the lines that are equal as written.
    const at=new Map(),sign=(r,side,m)=>m.map(c=>written(r.vals[c[side]])).join('\u0001');
    for(const b of bs)push(at,b.table,b);
-   for(const [t,l] of at){const m=new Map();for(const b of l)m.set(b,1);at.set(t,{first:l[0],rows:l,by:null});}
+   for(const [t,l] of at)at.set(t,{first:l[0],rows:l,by:null});
    rest=as.filter(a=>{
     const p=at.get(partner.get(a.table));if(!p)return true;
     const m=cells(a,p.first);if(!m.length)return true;

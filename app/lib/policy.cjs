@@ -129,7 +129,11 @@ function batchReads(body,u){
   if(/[\x00-\x08\x0b-\x1f]/.test(text))return null;
   const add=(method,target,headers)=>{
     if(!/^(?:GET|HEAD)$/.test(method)||headers.some(h=>OVERRIDE.test(h)))return false;
-    try{reads.push([method,new URL(target,u)]);return true;}catch{return false;}
+    try{
+      const x=new URL(target,u);
+      if([...x.searchParams.keys()].some(k=>OVERRIDE.test(k)))return false;
+      reads.push([method,x]);return true;
+    }catch{return false;}
   };
   if(text.startsWith('{')){
     let list;try{list=strictJSON(text).requests;}catch{return null;}

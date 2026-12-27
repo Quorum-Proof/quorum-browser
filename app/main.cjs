@@ -361,7 +361,8 @@ async function readPage(contents){
  let timer;const late=new Promise((_,no)=>{timer=setTimeout(()=>no(Error('The page did not answer. Reload it and try again.')),15000);});
  const sample=clean(await Promise.race([contents.executeJavaScriptInIsolatedWorld(910,[{code:source()}]),late]).finally(()=>clearTimeout(timer)));
  const missed=(contents.isDestroyed()?before:Math.min(before,known()))-sample.reachedFrames;
- if(missed>0&&!sample.unreadableFrames)sample.unreadableFrames=missed;
+ // The page counts a frame from another site itself, so these come on top.
+ if(missed>0)sample.unreadableFrames+=missed;
  return sample;
 }
 async function checkPage(t,saveBaseline){
