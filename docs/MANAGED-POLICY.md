@@ -76,7 +76,7 @@ Each record is one line of JSON.
 
 | Field | Meaning |
 | --- | --- |
-| `stream` | A random name for this log. It changes when a log starts over, which is worth an alert. |
+| `stream` | A random name for this log. It changes when a log starts over, which is worth an alert. A log that only lost its last records does not start over: the browser stops. |
 | `seq`, `ts`, `action` | The number, time and kind of the record. |
 | `origin_sha256` | The hash of the site. Well-known sites can be guessed from it. |
 | `head` | The hash of the whole log up to this record. |

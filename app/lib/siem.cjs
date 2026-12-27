@@ -20,21 +20,25 @@ class ActivityExport{
  constructor({config,log,dir,send,now=Date.now}){
   Object.assign(this,{config,send,now,queue:[],waiting:[],busy:false,wait:1000,error:'',broken:false});
   this.state=path.join(dir,'activity-export.json');this.outbox=path.join(dir,'activity-outbox.ndjson');
-  const records=fs.readFileSync(log,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)),fresh=()=>({v:1,stream:crypto.randomUUID(),sent:{seq:0,head:''},written:{seq:0,head:''}});
+  const records=fs.readFileSync(log,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)),first=records[0]?.digest||'',fresh=()=>({v:1,stream:crypto.randomUUID(),first,sent:{seq:0,head:''},written:{seq:0,head:''}});
   let kept=null;
   try{kept=JSON.parse(fs.readFileSync(this.state,'utf8'));}catch(e){if(e.code!=='ENOENT')throw new Refusal('The record of what was sent to your company log system is damaged. Contact your administrator.');}
   if(kept)for(const mark of [kept.sent,kept.written]){
    if(!Number.isSafeInteger(mark?.seq)||mark.seq<0||typeof kept.stream!=='string')throw new Refusal('The record of what was sent to your company log system is damaged. Contact your administrator.');
-   // An archived log starts again at record 1. That shows up on the other side as a new stream.
+   // An archived log starts again at another record 1. That shows up on the other side as a new
+   // stream. The same record 1 with fewer records after it means the end was cut off.
+   if(mark.seq>records.length&&first&&kept.first===first)throw new Refusal('The activity log on this computer is shorter than what was already sent to your company log system. Contact your administrator.');
    if(mark.seq>records.length){kept=null;break;}
    if(mark.seq&&records[mark.seq-1].digest!==mark.head)throw new Refusal('The activity log on this computer does not match what was already sent to your company log system. Contact your administrator.');
   }
   this.kept=kept||fresh();
+  if(!this.kept.first)this.kept.first=first;
   for(const e of records)this.take(e);
   this.kick();
  }
  save(){const next=this.state+'.next';fs.writeFileSync(next,JSON.stringify(this.kept),{mode:0o600});fs.renameSync(next,this.state);}
  take(e){
+  if(!this.kept.first)this.kept.first=e.digest;
   const text=line(this.kept.stream,e)+'\n',mark={seq:e.n,head:e.digest};
   if(this.config.outbox&&e.n>this.kept.written.seq){
    try{const fd=fs.openSync(this.outbox,'a',0o600);try{fs.writeSync(fd,text);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}this.kept.written=mark;this.save();}

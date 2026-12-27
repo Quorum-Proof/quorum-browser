@@ -46,7 +46,7 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{d
  let receipt=null;try{receipt=verifyReceipt(fs.readFileSync(path.join(out,'receipt.json'),'utf8'),day.p.resultKey);}catch(e){receipt=e.message;}
  say(receipt?.schema,'The receipt checks out offline with only the public key',receipt);
  say(f.stopped?.includes('Request body holds a write')&&f.wrote===0,'Hidden writes are stopped and none reached the server',f);
- say(f.swappedProgramRan===false,'A check program that was swapped does not run',f);
+ say(f.swappedProgramRan===false&&f.looseProgramRan!==true,'A check program that was swapped, or that others can change, does not run',f);
  say(f.restarted,'A newer signed policy restarts the browser instead of stopping it',f);
  const copy=logs.got.join(''),local=fs.readFileSync(path.join(day.data,'activity.jsonl'),'utf8'),same=checkCopy(copy,local),fields=[...new Set(copy.split('\n').filter(Boolean).flatMap(l=>Object.keys(JSON.parse(l))))].join(' ');
  say(f.log&&same.records>=f.records&&!same.wrong.length,'The company log system holds '+same.records+' records and all match the local log',same);

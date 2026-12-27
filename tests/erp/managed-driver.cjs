@@ -60,8 +60,10 @@ module.exports={
   // The write rules hold under the signed policy too.
   for(const f of ['F10','F11']){await visit(server.origin+'/run/'+f+'/next/',true);}
   out.facts.stopped=now().refused.map(x=>x.reason);out.facts.wrote=server.writes.length;
-  // A swapped program gets nothing.
-  const bin=path.join(rig.policy,'check-erp-cutover');fs.appendFileSync(bin,'\n');await visit(server.origin+'/run/clean/next/',true);const before=tied();await doAction('tieOut','erp-cutover');out.facts.swappedProgramRan=tied()!==before;
+  // A program that other users can change gets nothing, and neither does a swapped one.
+  const bin=path.join(rig.policy,'check-erp-cutover');
+  if(process.platform!=='win32'){fs.chmodSync(bin,0o777);await visit(server.origin+'/run/clean/next/',true);const loose=tied();await doAction('tieOut','erp-cutover');out.facts.looseProgramRan=tied()!==loose;fs.chmodSync(bin,0o755);}
+  fs.appendFileSync(bin,'\n');await visit(server.origin+'/run/clean/next/',true);const before=tied();await doAction('tieOut','erp-cutover');out.facts.swappedProgramRan=tied()!==before;
   out.facts.log=await doAction('verify');await until(()=>snapshot().copy.waiting===0,'the log system to catch up');out.facts.copy=snapshot().copy;out.facts.records=snapshot().records;
   // Last, the administrator issues version 8. The browser restarts under it.
   fs.copyFileSync(rig.next,path.join(rig.policy,'grant.json'));

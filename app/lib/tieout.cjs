@@ -34,11 +34,14 @@ function question({check,manifest,values,context,now=Date.now()}){
  if(claims.length>5000)throw Error('These pages hold more than 5,000 values. Filter them first.');
  return {text:JSON.stringify({version:2,check,manifest,request:crypto.randomBytes(16).toString('hex'),asked:new Date(now).toISOString(),context,claims}),claims:claims.length,left};
 }
+// 1234.50 and 1234.5 are one number, and so are -0.00 and 0. Zeros in front stay, because
+// 0042 can be an item number.
+const plain=n=>(n.includes('.')?n.replace(/\.?0+$/,''):n).replace(/^-(?=0$)/,'');
 function sameValue(a,b){
  // Many screens leave a zero blank.
- if(a===null||b===null)return a===b||/^-?0(?: |$)/.test(a??b);
+ if(a===null||b===null)return a===b||/^-?0(?:\.0+)?(?: |$)/.test(a??b);
  const x=NUMBER.exec(a),y=NUMBER.exec(b);
- return x&&y?x[1]===y[1]&&(!x[2]||!y[2]||x[2]===y[2]):a===b;
+ return x&&y?plain(x[1])===plain(y[1])&&(!x[2]||!y[2]||x[2]===y[2]):a===b;
 }
 // Checks a signed answer against the question it belongs to. Throws unless it fits.
 function answer(request,signed,key){

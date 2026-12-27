@@ -7,7 +7,7 @@ const {clean,gaps,source}=require('./lib/extract.cjs');
 const {Audit}=require('./lib/audit.cjs');
 const {compare}=require('./lib/compare.cjs');
 const {confirmCheck,confirmProof,namedCheck,proof}=require('./lib/control.cjs');
-const {Refusal,accept,discover,keysFor}=require('./lib/managed.cjs'),{ActivityExport,poster}=require('./lib/siem.cjs'),{seal}=require('./lib/tieout.cjs');
+const {Refusal,accept,discover,keysFor,trusted}=require('./lib/managed.cjs'),{ActivityExport,poster}=require('./lib/siem.cjs'),{seal}=require('./lib/tieout.cjs');
 const testMode=process.argv.includes('--qb-self-test');
 // Tests and the demo run from source and bring their own policy folder. A packaged
 // browser cannot.
@@ -402,6 +402,8 @@ async function comparison(opts={}){
 async function tieOut(id){
  const c=await comparison({values:true}),[left,right]=c.readings,p=guard.policy,title=p.checks?.[id]?.title;
  const job=namedCheck(control,guard,id,{values:c.typed.values,context:{workspace:p.workspace,policy:p.policyVersion,policy_sha256:p.digest,browser:app.getVersion(),screens:{left,right},unread:{left:c.unread[0],right:c.unread[1]}}});
+ // Its fingerprint matched. If other users could change the file, it might not match when it starts.
+ trusted(place,'check-'+id+(process.platform==='win32'?'.exe':''));
  if(!(await(testMode?rig.approve:confirmCheck)(win,title,job)))return;
  if(!note('check.request',id+', '+job.claims+' values'))return;
  checking=true;tied=null;update();
@@ -585,6 +587,7 @@ async function doAction(cmd,arg){
     try{
       if(!(await confirmProof(win,arg)))return;
       if(!note('runtime.request','offline stock test'))return;
+      trusted(place,process.platform==='win32'?'quorum-check.exe':'quorum-check');
       const receipt=await proof(control,guard,arg);
       if(note('runtime.verified',receipt.job))proofResult=receipt;
     }catch{note('runtime.unavailable','result unverified');notice('No verified result. Check Runtime before trying again.');}

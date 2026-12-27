@@ -97,6 +97,11 @@ t('a rewritten local log no longer matches the copy',async()=>{
  assert.ok(f.check());assert.equal(verify(fs.readFileSync(forged,'utf8')).seq,3,'the forged log is valid on its own');
  assert.equal(checkCopy(got.join(''),fs.readFileSync(forged,'utf8')).wrong.length,3);
  fs.copyFileSync(forged,r.log);assert.throws(()=>r.open(),/does not match what was already sent/);
+ // Cutting off the end is not the same as starting a new log.
+ const cut=rig({},async()=>{}),c=cut.open();for(let i=0;i<4;i++)c.push(cut.audit.add('navigation','allowed'));assert.ok(await c.flush(2000));
+ const lines=fs.readFileSync(cut.log,'utf8').split('\n');
+ for(const keep of [1,2,3]){fs.writeFileSync(cut.log,lines.slice(0,keep).join('\n')+'\n');assert.throws(()=>cut.open(),/shorter than what was already sent/,String(keep));}
+ fs.rmSync(cut.log);const next=new Audit(cut.log);next.add('navigation','allowed','https://new.example.test');assert.notEqual(cut.open().kept.stream,c.kept.stream,'an archived log starts a new stream');
  fs.writeFileSync(r.log,'');const fresh=r.open();assert.notEqual(fresh.kept.stream,x.kept.stream);
  fs.writeFileSync(path.join(r.dir,'activity-export.json'),'{');assert.throws(()=>r.open(),/damaged/);
 });

@@ -61,4 +61,4 @@ function accept(policy,file,logged){
  try{fs.writeSync(fd,JSON.stringify({version:policy.policyVersion,digest:policy.digest}));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
  fs.renameSync(next,file);
 }
-module.exports={Refusal,accept,discover,keysFor,machineFolders};
+module.exports={Refusal,accept,discover,keysFor,machineFolders,trusted};
