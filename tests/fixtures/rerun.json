@@ -1,0 +1,674 @@
+[
+ {
+  "key": "INV|10421",
+  "field": "customer",
+  "left": "C|1001",
+  "right": "C|1001",
+  "books": {
+   "left": "C|1001",
+   "right": "C|1001"
+  }
+ },
+ {
+  "key": "INV|10421",
+  "field": "date",
+  "left": "2027-04-12",
+  "right": "2027-04-12",
+  "books": {
+   "left": "2027-04-12",
+   "right": "2027-04-12"
+  }
+ },
+ {
+  "key": "INV|10421",
+  "field": "due",
+  "left": "2027-05-12",
+  "right": "2027-05-12",
+  "books": null
+ },
+ {
+  "key": "INV|10421",
+  "field": "amount",
+  "left": "4821.5 USD",
+  "right": "4821.5 USD",
+  "books": {
+   "left": "4821.5 USD",
+   "right": "4821.5 USD"
+  }
+ },
+ {
+  "key": "INV|10422",
+  "field": "customer",
+  "left": "C|1002",
+  "right": "C|1002",
+  "books": {
+   "left": "C|1002",
+   "right": "C|1002"
+  }
+ },
+ {
+  "key": "INV|10422",
+  "field": "date",
+  "left": "2027-04-15",
+  "right": "2027-04-15",
+  "books": {
+   "left": "2027-04-15",
+   "right": "2027-04-15"
+  }
+ },
+ {
+  "key": "INV|10422",
+  "field": "due",
+  "left": "2027-05-15",
+  "right": "2027-05-15",
+  "books": null
+ },
+ {
+  "key": "INV|10422",
+  "field": "amount",
+  "left": "1234.5 USD",
+  "right": "1234.5 USD",
+  "books": {
+   "left": "1234.5 USD",
+   "right": "1234.03 USD"
+  }
+ },
+ {
+  "key": "INV|10423",
+  "field": "customer",
+  "left": "C|1003",
+  "right": "C|1003",
+  "books": {
+   "left": "C|1003",
+   "right": "C|1003"
+  }
+ },
+ {
+  "key": "INV|10423",
+  "field": "date",
+  "left": "2027-05-06",
+  "right": "2027-05-06",
+  "books": {
+   "left": "2027-05-06",
+   "right": "2027-05-06"
+  }
+ },
+ {
+  "key": "INV|10423",
+  "field": "due",
+  "left": "2027-06-20",
+  "right": "2027-06-20",
+  "books": null
+ },
+ {
+  "key": "INV|10423",
+  "field": "amount",
+  "left": "6250 USD",
+  "right": "6250 USD",
+  "books": {
+   "left": "6250 USD",
+   "right": "6250 USD"
+  }
+ },
+ {
+  "key": "INV|10424",
+  "field": "customer",
+  "left": "C|1004",
+  "right": "C|1004",
+  "books": {
+   "left": "C|1004",
+   "right": "C|9999"
+  }
+ },
+ {
+  "key": "INV|10424",
+  "field": "date",
+  "left": "2027-04-20",
+  "right": "2027-04-20",
+  "books": {
+   "left": "2027-04-20",
+   "right": "2027-04-20"
+  }
+ },
+ {
+  "key": "INV|10424",
+  "field": "due",
+  "left": "2027-05-20",
+  "right": "2027-05-20",
+  "books": null
+ },
+ {
+  "key": "INV|10424",
+  "field": "amount",
+  "left": "1899.25 USD",
+  "right": "1899.25 USD",
+  "books": {
+   "left": "1899.25 USD",
+   "right": "1899.25 USD"
+  }
+ },
+ {
+  "key": "INV|10425",
+  "field": "customer",
+  "left": "C|1002",
+  "right": "C|1002",
+  "books": {
+   "left": "C|1002",
+   "right": "C|1002"
+  }
+ },
+ {
+  "key": "INV|10425",
+  "field": "date",
+  "left": "2027-04-22",
+  "right": "2027-04-22",
+  "books": {
+   "left": "2027-04-22",
+   "right": "2027-04-22"
+  }
+ },
+ {
+  "key": "INV|10425",
+  "field": "due",
+  "left": "2027-05-22",
+  "right": "2027-05-22",
+  "books": null
+ },
+ {
+  "key": "INV|10425",
+  "field": "amount",
+  "left": "3310 USD",
+  "right": "3310 USD",
+  "books": {
+   "left": "3310 USD",
+   "right": "3310 USD"
+  }
+ },
+ {
+  "key": "INV|10426",
+  "field": "customer",
+  "left": "C|1005",
+  "right": "C|1005",
+  "books": {
+   "left": "C|1005",
+   "right": "C|1005"
+  }
+ },
+ {
+  "key": "INV|10426",
+  "field": "date",
+  "left": "2027-04-28",
+  "right": "2027-04-28",
+  "books": {
+   "left": "2027-04-28",
+   "right": "2027-04-28"
+  }
+ },
+ {
+  "key": "INV|10426",
+  "field": "due",
+  "left": "2027-05-28",
+  "right": "2027-05-28",
+  "books": null
+ },
+ {
+  "key": "INV|10426",
+  "field": "amount",
+  "left": "12480.75 USD",
+  "right": "12480.75 USD",
+  "books": {
+   "left": "12480.75 USD",
+   "right": "12480.75 USD"
+  }
+ },
+ {
+  "key": "INV|10427",
+  "field": "customer",
+  "left": "C|1001",
+  "right": "C|1001",
+  "books": {
+   "left": "C|1001",
+   "right": "C|1001"
+  }
+ },
+ {
+  "key": "INV|10427",
+  "field": "date",
+  "left": "2027-04-30",
+  "right": "2027-04-30",
+  "books": {
+   "left": "2027-04-30",
+   "right": "2027-04-30"
+  }
+ },
+ {
+  "key": "INV|10427",
+  "field": "due",
+  "left": "2027-05-30",
+  "right": "2027-05-30",
+  "books": null
+ },
+ {
+  "key": "INV|10427",
+  "field": "amount",
+  "left": "745.1 USD",
+  "right": "745.1 USD",
+  "books": {
+   "left": "745.1 USD",
+   "right": "745.1 USD"
+  }
+ },
+ {
+  "key": "INV|10428",
+  "field": "customer",
+  "left": "C|1003",
+  "right": "C|1003",
+  "books": {
+   "left": "C|1003",
+   "right": "C|1003"
+  }
+ },
+ {
+  "key": "INV|10428",
+  "field": "date",
+  "left": "2027-05-03",
+  "right": "2027-05-03",
+  "books": {
+   "left": "2027-05-03",
+   "right": "2027-05-03"
+  }
+ },
+ {
+  "key": "INV|10428",
+  "field": "due",
+  "left": "2027-06-02",
+  "right": "2027-06-02",
+  "books": null
+ },
+ {
+  "key": "INV|10428",
+  "field": "amount",
+  "left": "2160 USD",
+  "right": "2160 USD",
+  "books": {
+   "left": "2160 USD",
+   "right": "2160 USD"
+  }
+ },
+ {
+  "key": "CM|2203",
+  "field": "customer",
+  "left": "C|1002",
+  "right": "C|1002",
+  "books": {
+   "left": "C|1002",
+   "right": "C|1002"
+  }
+ },
+ {
+  "key": "CM|2203",
+  "field": "date",
+  "left": "2027-05-04",
+  "right": "2027-05-04",
+  "books": {
+   "left": "2027-05-04",
+   "right": "2027-05-04"
+  }
+ },
+ {
+  "key": "CM|2203",
+  "field": "due",
+  "left": "2027-05-04",
+  "right": "2027-05-04",
+  "books": null
+ },
+ {
+  "key": "CM|2203",
+  "field": "amount",
+  "left": "-250 USD",
+  "right": "-250 USD",
+  "books": {
+   "left": "-250 USD",
+   "right": "-250 USD"
+  }
+ },
+ {
+  "key": "INV|10429",
+  "field": "customer",
+  "left": "C|1005",
+  "right": "C|1005",
+  "books": {
+   "left": "C|1005",
+   "right": "C|1005"
+  }
+ },
+ {
+  "key": "INV|10429",
+  "field": "date",
+  "left": "2027-05-10",
+  "right": "2027-05-10",
+  "books": {
+   "left": "2027-05-10",
+   "right": "2027-05-10"
+  }
+ },
+ {
+  "key": "INV|10429",
+  "field": "due",
+  "left": "2027-06-09",
+  "right": "2027-06-09",
+  "books": null
+ },
+ {
+  "key": "INV|10429",
+  "field": "amount",
+  "left": "5075.4 USD",
+  "right": "5075.4 USD",
+  "books": {
+   "left": "5075.4 USD",
+   "right": "5075.4 USD"
+  }
+ },
+ {
+  "key": "SO|7781",
+  "line": "1",
+  "field": "item",
+  "left": "HYD|500",
+  "right": "HYD|500",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "1",
+  "field": "price",
+  "left": "14.5 USD",
+  "right": "14.5",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "1",
+  "field": "amount",
+  "left": "1740 USD",
+  "right": "1740",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "1",
+  "field": "qty",
+  "left": "120 EA",
+  "right": "120 EA",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "2",
+  "field": "item",
+  "left": "PMP|920",
+  "right": "PMP|920",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "2",
+  "field": "price",
+  "left": "892.5 USD",
+  "right": "892.5",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "2",
+  "field": "amount",
+  "left": "3570 USD",
+  "right": "3570",
+  "books": null
+ },
+ {
+  "key": "SO|7781",
+  "line": "2",
+  "field": "qty",
+  "left": "4 EA",
+  "right": "4 EA",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "1",
+  "field": "item",
+  "left": "SEAL|104",
+  "right": "SEAL|104",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "1",
+  "field": "price",
+  "left": "6.1 USD",
+  "right": "6.1",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "1",
+  "field": "amount",
+  "left": "7625 USD",
+  "right": "7625",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "1",
+  "field": "qty",
+  "left": "1250 EA",
+  "right": "1250 EA",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "2",
+  "field": "item",
+  "left": "VLV|330",
+  "right": "VLV|330",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "2",
+  "field": "price",
+  "left": "48.25 USD",
+  "right": "48.25",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "2",
+  "field": "amount",
+  "left": "1737 USD",
+  "right": "1737",
+  "books": null
+ },
+ {
+  "key": "SO|7782",
+  "line": "2",
+  "field": "qty",
+  "left": "36 EA",
+  "right": "36 EA",
+  "books": null
+ },
+ {
+  "key": "1000",
+  "field": "debit",
+  "left": "84200",
+  "right": "84200",
+  "books": {
+   "left": "84200",
+   "right": "84200"
+  }
+ },
+ {
+  "key": "1000",
+  "field": "credit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "1200",
+  "field": "debit",
+  "left": "37726.5",
+  "right": "37726.5",
+  "books": {
+   "left": "37726.5",
+   "right": "37726.5"
+  }
+ },
+ {
+  "key": "1200",
+  "field": "credit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "1400",
+  "field": "debit",
+  "left": "52310",
+  "right": "52310",
+  "books": {
+   "left": "52310",
+   "right": "52310"
+  }
+ },
+ {
+  "key": "1400",
+  "field": "credit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "2000",
+  "field": "debit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "2000",
+  "field": "credit",
+  "left": "48210",
+  "right": "48210",
+  "books": {
+   "left": "48210",
+   "right": "48210"
+  }
+ },
+ {
+  "key": "3100",
+  "field": "debit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "3100",
+  "field": "credit",
+  "left": "97026.5",
+  "right": "97026.5",
+  "books": {
+   "left": "97026.5",
+   "right": "97026.5"
+  }
+ },
+ {
+  "key": "4000",
+  "field": "debit",
+  "left": null,
+  "right": "0",
+  "books": {
+   "left": "0",
+   "right": "0"
+  }
+ },
+ {
+  "key": "4000",
+  "field": "credit",
+  "left": "29000",
+  "right": "29000",
+  "books": {
+   "left": "29000",
+   "right": "29000"
+  }
+ },
+ {
+  "key": "",
+  "field": "order count",
+  "left": "2",
+  "right": "2",
+  "books": null
+ },
+ {
+  "key": "",
+  "field": "total amount",
+  "left": "37726.5 USD",
+  "right": "37726.5",
+  "books": {
+   "left": "37726.5 USD",
+   "right": "37726.03 USD"
+  }
+ },
+ {
+  "key": "",
+  "field": "total debit",
+  "left": "174236.5",
+  "right": "174236.5",
+  "books": {
+   "left": "174236.5",
+   "right": "174236.5"
+  }
+ },
+ {
+  "key": "",
+  "field": "total credit",
+  "left": "174236.5",
+  "right": "174236.5",
+  "books": {
+   "left": "174236.5",
+   "right": "174236.5"
+  }
+ },
+ {
+  "key": "",
+  "field": "open total",
+  "left": "37726.5 USD",
+  "right": "37726.5",
+  "books": {
+   "left": "37726.5 USD",
+   "right": "37726.03 USD"
+  }
+ },
+ {
+  "key": "",
+  "field": "last entry",
+  "left": "JE|88421",
+  "right": "JE|88421",
+  "books": null
+ }
+]

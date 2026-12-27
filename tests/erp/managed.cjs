@@ -5,16 +5,32 @@
 // A second argument names a folder with another check program to use for the books.
 const {spawn,execFileSync}=require('node:child_process'),https=require('node:https'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {build}=require('./sample-policy.cjs'),{checkCopy}=require('../../app/lib/siem.cjs'),{verifyReceipt}=require('../../app/lib/tieout.cjs');
-const root=path.join(__dirname,'..','..'),out=path.resolve(process.argv[2]||path.join(root,'artifacts','managed')),work=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'qb-managed-suite-'))),began=Date.now();
-fs.mkdirSync(out,{recursive:true});
+const root=path.join(__dirname,'..','..'),sampleRerun=process.argv[3]==='--sample-rerun';
+if(process.argv.length>4||process.argv[2]==='--sample-rerun'){
+ console.error('Usage: node tests/erp/managed.cjs [output-dir [program-dir | --sample-rerun]]');
+ process.exit(2);
+}
+const out=path.resolve(process.argv[2]||path.join(root,'artifacts','managed'));
+if(sampleRerun){
+ if(!process.argv[2]||fs.existsSync(out)){
+  console.error('Use a new output folder for the sample rerun.');
+  process.exit(2);
+ }
+ fs.mkdirSync(path.dirname(out),{recursive:true});
+ fs.mkdirSync(out,{recursive:false,mode:0o700});
+}else fs.mkdirSync(out,{recursive:true});
+const work=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'qb-managed-suite-'))),began=Date.now();
 const key=path.join(work,'tls.key'),cert=path.join(work,'tls.crt');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',cert,'-days','2','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1'],{stdio:'ignore'});
 const fingerprint='sha256/'+crypto.createHash('sha256').update(new crypto.X509Certificate(fs.readFileSync(cert)).raw).digest('base64');
 // A log system that keeps what it receives.
+const collectors=new Set();
 const collector=()=>new Promise(done=>{
  const got=[],heads=[],s=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(q,r)=>{
   let b='';q.on('data',x=>{b+=x;});q.on('end',()=>{if(q.url==='/moved'){r.writeHead(307,{Location:'/in'});r.end();return;}got.push(b);heads.push(q.headers);r.writeHead(204);r.end();});
  });
+ collectors.add(s);
+ s.on('close',()=>collectors.delete(s));
  s.listen(0,'127.0.0.1',()=>done({got,heads,url:'https://127.0.0.1:'+s.address().port,stop(){s.closeAllConnections();s.close();}}));
 });
 function browser(name,rig,on={}){
@@ -32,10 +48,10 @@ const four=async jobs=>{const out=[];let next=0;await Promise.all(Array.from({le
 const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{detail})});console.log((ok?'PASS  ':'FAIL  ')+name+(ok||!detail?'':'  '+(typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,600)));};
 (async()=>{
  // A normal day under a company policy.
- const logs=await collector(),day=folder('work',{},{right:'F01+F02',from:process.argv[3]&&path.resolve(process.argv[3])}),exporting={activityExport:{endpoint:logs.url+'/in',outbox:true,required:true}};
+ const logs=await collector(),day=folder('work',{},{right:'F01+F02',from:!sampleRerun&&process.argv[3]?path.resolve(process.argv[3]):'',counted:sampleRerun}),exporting={activityExport:{endpoint:logs.url+'/in',outbox:true,required:true}};
  day.p.issue(exporting);const next=path.join(work,'version-8.json');
  {const held=fs.readFileSync(path.join(day.p.dir,'grant.json'));day.p.issue({...exporting,policyVersion:8});fs.copyFileSync(path.join(day.p.dir,'grant.json'),next);fs.writeFileSync(path.join(day.p.dir,'grant.json'),held);}
- const main=await browser('work',{...day.rig,next,picture:true}),f=main.result?.facts||{};
+ const main=await browser('work',{...day.rig,next,picture:true,sampleRerun}),f=main.result?.facts||{};
  console.log('A normal day');
  say(main.code===0&&main.result?.ok,'The browser ran the whole day and closed cleanly',main);
  say(f.managed&&f.machine&&f.flag===false,'The machine folder turns management on without a command line switch',f);
@@ -45,6 +61,22 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{d
  say(f.books?.ties===false&&f.books.complete&&JSON.stringify(f.books.broken?.map(b=>b.slice(0,2)))==='[["INV|10422","amount"],["INV|10424","customer"],["","total amount"],["","open total"]]','The books behind the new screen are 47 cents short and name a customer that does not exist, and the check says so',f.books);
  let receipt=null;try{receipt=verifyReceipt(fs.readFileSync(path.join(out,'receipt.json'),'utf8'),day.p.resultKey);}catch(e){receipt=e.message;}
  say(receipt?.schema,'The receipt checks out offline with only the public key',receipt);
+ if(sampleRerun){
+  const {make,seal,check}=require('../../app/lib/rerun.cjs');
+  const read=name=>fs.readFileSync(path.join(out,name),'utf8');
+  const from=read('receipt.json'),to=read('receipt-clean.json'),control=read('receipt-control.json');
+  const key=day.p.resultKey,report=seal(make(from,to,key));
+  const clean=check(from,to,key,report);
+  say(clean.answer==='PASS'&&clean.comparable&&clean.from.checks_total===74&&clean.to.checks_total===74&&
+   clean.from.checks_passed===70&&clean.to.checks_passed===74&&clean.counts.cleared===4,
+   'The same 74 ledger checks run twice. Four open values clear.');
+  const previous=[{from,to,report}],again=seal(make(to,control,key,previous));
+  const regressed=check(to,control,key,again,previous);
+  say(regressed.answer==='HOLD'&&regressed.comparable&&regressed.counts.new===4&&regressed.to.checks_passed===70,
+   'Restoring the faulty fixture opens all four differences again.');
+  fs.writeFileSync(path.join(out,'rerun.json'),report,{flag:'wx',mode:0o600});
+  fs.writeFileSync(path.join(out,'control-rerun.json'),again,{flag:'wx',mode:0o600});
+ }
  say(f.stopped?.includes('Request body holds a write')&&f.wrote===0,'Hidden writes are stopped and none reached the server',f);
  say(f.swappedProgramRan===false&&f.looseProgramRan!==true,'A check program that was swapped, or that others can change, does not run',f);
  say(f.restarted,'A newer signed policy restarts the browser instead of stopping it',f);
@@ -81,4 +113,7 @@ const checks=[],say=(ok,name,detail='')=>{checks.push({ok:!!ok,name,...(ok?{}:{d
  // The process ends by itself, so no output is cut off. A failed run keeps its folder.
  process.exitCode=ok?0:1;
  if(ok)fs.rmSync(work,{recursive:true,force:true,maxRetries:3});else console.log('Policy folders and logs are in '+work);
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{
+ // A missing receipt must not leave either fixture collector running.
+ for(const server of collectors)if(server.listening){server.closeAllConnections();server.close();}
+});

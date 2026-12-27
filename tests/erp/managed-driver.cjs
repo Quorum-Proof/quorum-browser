@@ -50,6 +50,30 @@ module.exports={
   if(!r)throw Error('No receipt');
   out.facts.books={ties:r.ties,complete:r.complete,values:r.values,outside:r.outside,runtime:r.runtime,job:r.job,broken:r.rows.filter(x=>x.ties===false).map(x=>[x.key,x.field,x.left,x.books.left,x.right,x.books.right,x.why.join('. ')])};
   fs.writeFileSync(path.join(rig.out,'receipt.json'),seal(r));
+  if(rig.sampleRerun){
+   // This branch runs only in the synthetic source test. Keep the policy,
+   // program, screens and test key fixed while loading clean sample books.
+   const file=path.join(rig.policy,'books.json'),bytes=fs.readFileSync(file);
+   const clean=require('./sample-policy.cjs').ledger('clean');
+   const before=JSON.parse(bytes);
+   if(JSON.stringify(before.left)!==JSON.stringify(clean) ||
+      JSON.stringify(before.right)!==JSON.stringify(require('./sample-policy.cjs').ledger('F01+F02')))
+    throw Error('Expected the two example ledgers');
+   try{
+    fs.writeFileSync(file,JSON.stringify({left:clean,right:clean},null,1));
+    await doAction('tieOut','erp-cutover');
+    const repaired=tied()?.receipt;
+    if(!repaired||repaired===r||!repaired.complete||!repaired.ties)throw Error('Second comparison did not clear');
+    fs.writeFileSync(path.join(rig.out,'receipt-clean.json'),seal(repaired));
+   }finally{
+    fs.writeFileSync(file,bytes);
+   }
+   // Confirm that the very same check still reports the restored error.
+   await doAction('tieOut','erp-cutover');
+   const control=tied()?.receipt;
+   if(!control||control===r||control.ties||!control.complete)throw Error('Control did not fail');
+   fs.writeFileSync(path.join(rig.out,'receipt-control.json'),seal(control));
+  }
   await ui("document.querySelector('.mode').click()");await until(()=>ui("document.getElementById('contents').textContent.includes('do not tie')"),'the result on screen');
   if(rig.picture)try{
    await ui("[...document.querySelectorAll('#contents h3')].find(h=>h.textContent.startsWith('Tie these')).scrollIntoView();document.getElementById('notice').hidden=true");await sleep(350);
