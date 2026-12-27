@@ -28,7 +28,7 @@ Use public test pages and sample data. Avoid sensitive accounts, secrets and rea
 | --- | --- |
 | macOS on Apple silicon | Extract the ZIP and open Quorum Browser.app if macOS permits. The local project signature has no Apple Developer ID or notarization. |
 | Windows x64 | Extract the complete ZIP. Inside the folder, open Quorum Browser.exe if permitted. The signing certificate is issued by the project. This preview uses temporary cookies and site storage on Windows. |
-| Linux x64 | Extract the tar.gz, enter the extracted folder and run `./quorum-browser` in a desktop session with Chromium dependencies and sandbox support. |
+| Linux x64 | Extract the tar.gz, enter the extracted folder and run `./quorum-browser` in a desktop session with Chromium dependencies and sandbox support. Use a folder with no space anywhere in its path. Chromium's sandbox helper cannot start the browser from one. |
 
 If your operating system blocks the preview, keep its protections enabled. Use the web demo or review and build the source. Do not install our release certificate as a trusted root.
 
