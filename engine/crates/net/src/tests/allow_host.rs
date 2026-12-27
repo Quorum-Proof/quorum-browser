@@ -135,3 +135,24 @@ fn metadata_stays_closed_even_when_every_private_address_is_open() {
     }
     assert!(began.elapsed() < Duration::from_millis(100), "refused before any connection was tried");
 }
+
+#[test]
+fn metadata_names_are_refused_before_a_proxy_can_look_them_up() {
+    // With socks5h, or with every private address open, the proxy resolves the name. The address
+    // check never sees where it leads, so the name itself has to be refused here.
+    let socks = spawn_socks5_proxy(None);
+    let http = spawn_http_proxy(None, None);
+    for (proxy, allow_private) in [
+        (format!("socks5h://{}", socks.addr), false),
+        (format!("socks5h://{}", socks.addr), true),
+        (format!("http://{}", http.addr), true),
+    ] {
+        let c = Client::new(NetConfig { allow_private, proxy: Some(proxy.clone()), ..Default::default() }).expect("client");
+        for host in ["metadata.google.internal", "METADATA.Google.Internal.", "metadata.goog", "metadata", "instance-data", "instance-data.ec2.internal"] {
+            for scheme in ["http", "https"] {
+                let url = format!("{scheme}://{host}/latest/meta-data/");
+                assert_eq!(outcome(&c, &url), Err(ErrorKind::Blocked), "{url} through {proxy}, allow_private {allow_private}");
+            }
+        }
+    }
+}
