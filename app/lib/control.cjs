@@ -1,5 +1,4 @@
 'use strict';
-const {app,dialog}=require('electron');
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const os=require('node:os');
@@ -16,6 +15,7 @@ function proof(dir,grant,count) {
   const stat=fs.lstatSync(bin);
   if(!stat.isFile()||stat.size>20000000||hash(fs.readFileSync(bin))!==grant.policy.connector)throw Error('Runtime integration does not match the policy.');
   return new Promise((resolve,reject)=>{
+    const {app}=require('electron');
     const child=spawn(bin,[String(count)],{shell:false,windowsHide:true,stdio:['ignore','pipe','ignore'],cwd:dir,env:{HOME:app.getPath('home'),PATH:'/usr/bin:/bin:/usr/sbin:/sbin',LANG:'en_US.UTF-8'}});
     const timer=setTimeout(()=>child.kill(),55000);
     let body='';
@@ -59,10 +59,12 @@ function namedCheck(dir,grant,id,{values,context}) {
   })};
 }
 async function confirmCheck(win,title,job){
+ const {dialog}=require('electron');
  const ans=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Run check'],defaultId:0,cancelId:0,message:'Run '+title+'?',detail:job.claims+' values from these two pages go to the check program on this computer: document, account, customer, vendor and item numbers, amounts, quantities and dates.'+(job.left?' '+job.left+' other values stay out.':'')+' No page text, addresses or files are sent.'});
  return ans.response===1;
 }
 async function confirmProof(win,n){
+ const {dialog}=require('electron');
  const ans=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Run check'],defaultId:0,cancelId:0,message:'Run this exercise in QuorumProof Runtime?',detail:'The managed worker receives only the sample quantity ('+n+'). The job runs offline. No open pages or files are sent.'});
  return ans.response===1;
 }
