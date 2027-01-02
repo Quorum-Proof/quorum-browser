@@ -83,6 +83,13 @@ t('a number in a sentence keeps every kind of minus',()=>{
  assert.equal(compare('Balance owed:-250.00 x','Balance owed:250.00 x').verdict,'different');
  assert.equal(verdict('100-250','100-900'),'different');assert.equal(verdict('3/10','3/12'),'different');
 });
+t('blank beside zero is equal, and the answer says so',()=>{
+ const row=x=>H+'INV-1\tC-1\t'+x+'\nINV-2\tC-2\t5.00',notes=(a,b)=>compare(a,b).typed.notes.filter(n=>/blank on one side/.test(n));
+ assert.equal(compare(row(''),row('0.00')).verdict,'match');assert.match(notes(row(''),row('0.00'))[0],/^1 value is/);
+ assert.equal(notes('Balance:\t\nTotal: 5.00',"Balance:\t0.00\nTotal: 5.00").length,1);
+ assert.deepEqual(notes(row('0.00'),row('0.00')),[]);assert.deepEqual(notes(row(''),row('')),[]);
+ assert.equal(compare(row(''),row('3.00')).verdict,'different');
+});
 t('words that JavaScript knows are only words',()=>{
  for(const w of ['constructor','toString','valueOf','hasOwnProperty','__proto__']){const v=read(w,{order:'MDY',style:'us'});assert.equal(typeof v.v,'string',w);const row=x=>'Document No\tNote\tAmount\nINV-1\t'+x+'\t5.00';assert.equal(compare(row(w),row(w)).verdict,'match',w);assert.equal(compare(row(w),row('other')).verdict,'different',w);}
 });

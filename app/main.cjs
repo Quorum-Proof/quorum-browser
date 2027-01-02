@@ -130,9 +130,10 @@ function deny(t,reason){
  if(t){t.error=reason;t.loading=false;t.baseline=null;}
  attach();update();
 }
-// The text of a request body. Null when the browser did not hand all of it over.
+// The text of a request body, empty when there is none. Null when the browser did not hand all of it over.
 function bodyOf(parts){
- if(!parts?.length||parts.some(p=>!p.bytes||p.file||p.blobUUID))return null;
+ if(!parts?.length)return '';
+ if(parts.some(p=>!p.bytes||p.file||p.blobUUID))return null;
  const all=Buffer.concat(parts.map(p=>p.bytes));
  return all.length<=1048576?all.toString('utf8'):null;
 }

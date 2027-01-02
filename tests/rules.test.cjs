@@ -114,7 +114,27 @@ t('no other method, path or wrapping gets a blocked action through',()=>{
  assert.equal(ask(url,del,'POST',wrap('DELETE Invoices(2) HTTP/1.1')),'');
  assert.equal(ask(url,get,'POST',wrap('HEAD /ap/post HTTP/1.1')),no);
  assert.equal(ask(url,del,'POST',null),'Request body could not be checked');assert.equal(ask('/note',del,'POST',null),'');
- const began=Date.now();assert.equal(ask(url,del,'POST','GET a\n'.repeat(170000)),'Request body could not be checked');assert.ok(Date.now()-began<3000);
+ // An empty batch says nothing, and a target too long to read is not waved through
+ assert.equal(ask(url,del,'POST',''),'Request body could not be checked');assert.equal(ask('/note',del,'POST',''),'');
+ assert.equal(ask(url,del,'POST',wrap('DELETE Invoices(1)?pad='+'a'.repeat(9000)+' HTTP/1.1')),'Request body could not be checked');
+ assert.equal(ask(url,del,'POST',wrap('DELETE   \tInvoices(1) \t HTTP/1.1  ')),no);
+ // A body that could not be read, sent to an address with a rule about writes
+ assert.equal(ask(at,del,'POST',null),'Request body could not be checked');assert.equal(ask('/app.do',act,'POST',null),'Request body could not be checked');assert.equal(ask('/ap/post',get,'POST',null),'');
+});
+t('text built to be slow is answered, and never waved through',()=>{
+ const del=[{method:'DELETE',path:'/x/a',effect:'block'}],open={...base,allow:['erp.example.test'],methodRules:del},read=rules([...erpReads,...del]),url='/x/$batch',M=1000000,cannot='Request body could not be checked';
+ // Each of these took from seconds to hours when a step could go back over the text. The limit is wide on purpose.
+ const quick=(what,f,want)=>{const began=Date.now(),got=f();assert.ok(Date.now()-began<15000,what+' took '+(Date.now()-began)+' ms');if(want!==undefined)assert.equal(got,want,what);};
+ quick('many requests',()=>ask(url,open,'POST','GET a\n'.repeat(M/6)),cannot);
+ quick('spaces before a long target',()=>ask(url,open,'POST','GET'+' '.repeat(M/2)+'a'.repeat(M/2)),cannot);
+ quick('spaces everywhere',()=>ask(url,open,'POST','GET'+' a'.repeat(M/2)),cannot);
+ quick('many new names for one method',()=>ask(url,open,'POST','GET b\n'.repeat(3000)+'X-HTTP-Method: PUT\n'.repeat(40000)));
+ quick('many new names, one that counts',()=>ask(url,open,'POST','POST a\n'+'X-HTTP-Method: PUT\n'.repeat(40000)+'X-HTTP-Method: DELETE'),'Blocked by method rule');
+ quick('a boundary of spaces',()=>ask(url,read,'POST','--'+' '.repeat(M)),'Request body holds a write');
+ const Q='"'.repeat(3);quick('quotes that never end',()=>ask('/graphql',read,'POST',JSON.stringify({query:'{a(x:'+Q+('\\'+Q).repeat(M/8)})),'Request body holds a write');
+ quick('deep brackets',()=>ask(url,read,'POST','['.repeat(M)),'Request body holds a write');
+ quick('an address of dots',()=>ask('/'+'.'.repeat(200000)+'x',{...open,methodRules:[{method:'GET',path:'*/a*b*c',effect:'block'}]}),'Unreadable request path');
+ quick('the longest address that is read',()=>ask('/'+'.'.repeat(8000)+'x',{...open,methodRules:[{method:'GET',path:'/a',effect:'block'}]}),'');
 });
 t('read-only mode reads a request the way any server could',()=>{
  const p=rules([...erpReads,{method:'POST',path:'/plain',effect:'allow'}]),go=(path,body)=>ask(path,p,'POST',body),no='Request body holds a write',H='Content-Type: application/http';
@@ -123,7 +143,7 @@ t('read-only mode reads a request the way any server could',()=>{
  for(const r of ['{"Requests":[{"method":"DELETE","url":"a"}],"requests":[{"method":"GET","url":"a"}]}','{"requests":[{"method":"GET","Method":"DELETE","url":"a"}]}','{"requests":[{"Method":"GET","url":"a","method":"GET"}]}','{"requests":[{"method":"GET","url":"a","URL":"b"}]}','{"requests":[{"method":"GET","url":"a","Headers":{"X-HTTP-Method":"DELETE"}}]}','{"requests":[{"method":"GET","url":"a","headers":{"Host":"other.example"}}]}'])assert.equal(go('/x/$batch',r),no,r);
  const part=(...h)=>['--a',H,'','GET /x HTTP/1.1',...h,'','--a--',''].join('\r\n');
  assert.equal(go('/x/$batch',part('Host: other.example')),no);assert.equal(go('/x/$batch',part('Host: erp.example.test')),'');
- assert.equal(go('/plain','q=1'),'');assert.equal(go('/plain','q=1&_method=DELETE'),no);assert.equal(go('/plain','{"_method":"put"}'),no);
+ assert.equal(go('/plain','q=1'),'');assert.equal(go('/plain',''),'');assert.equal(go('/plain',null),'Request body could not be checked');assert.equal(go('/plain','q=1&_method=DELETE'),no);assert.equal(go('/plain','{"_method":"put"}'),no);
  assert.equal(ask('/x?_method=DELETE',p),'Read-only method policy');assert.equal(ask('/x?_method=GET',p),'');
 });
 t('a header may not change the method when a block rule or read-only mode judges by it',()=>{

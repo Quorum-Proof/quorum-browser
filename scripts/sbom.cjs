@@ -7,6 +7,8 @@ const {execFileSync}=require('node:child_process');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 const npmPurl=(name,version)=>'pkg:npm/'+name.replace('@','%40')+'@'+version;
+// npm also allows words such as SEE LICENSE IN LICENSE.txt, which are a name and not an expression.
+const license=s=>/^[\w.+:()-]+(?: [\w.+:()-]+)*$/.test(s)&&(/ (?:AND|OR|WITH) /.test(s)||/^\([\w.+-]+\)$/.test(s))&&!/^(?:SEE|UNLICENSED)\b/i.test(s)?{expression:s}:{license:{name:s}};
 const byRef=(a,b)=>a['bom-ref']<b['bom-ref']?-1:1;
 function document(name,version,components){
  const main={type:'application',name,version,'bom-ref':name+'@'+version,purl:'pkg:github/quorum-proof/quorum-browser@'+version+(name==='quorum-browser'?'':'#engine'),licenses:[{license:{id:'Apache-2.0'}}]};
@@ -24,7 +26,7 @@ function browser(runtime={},lock=JSON.parse(read('package-lock.json'))){
   // app may use as an option, counts as inside.
   const inside=name==='electron'||!p.dev||seen.get(purl)?.scope==='required';
   seen.set(purl,{type:name==='electron'?'framework':'library',name,version:p.version,'bom-ref':purl,purl,scope:inside?'required':'excluded',
-   ...(p.license?{licenses:[/[ (]/.test(p.license)?{expression:p.license}:{license:{name:p.license}}]}:{}),
+   ...(p.license?{licenses:[license(p.license)]}:{}),
    ...(p.integrity?{hashes:p.integrity.split(' ').map(x=>({alg:x.split('-')[0].replace('sha','SHA-'),content:Buffer.from(x.slice(x.indexOf('-')+1),'base64').toString('hex')}))}:{})});
  }
  for(const [name,version] of Object.entries({chromium:runtime.chrome,node:runtime.node,v8:runtime.v8}))if(version)seen.set(name,{type:'platform',name,version,'bom-ref':name+'@'+version,scope:'required',description:'Included in Electron '+lock.packages['node_modules/electron'].version});

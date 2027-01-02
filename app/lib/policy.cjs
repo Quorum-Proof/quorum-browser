@@ -90,7 +90,7 @@ function tidyPath(p,params,ends){
   const out=[];
   for(let s of p.replace(/\\/g,'/').split('/')){
     if(params)s=s.split(';')[0];
-    if(ends&&s!=='.'&&s!=='..')s=s.split('\0')[0].replace(/[\s.]+$/,'');
+    if(ends&&s!=='.'&&s!=='..'){s=s.split('\0')[0];let n=s.length;while(n&&/[\s.]/.test(s[n-1]))n--;s=s.slice(0,n);}
     if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);
   }
   return '/'+out.join('/');
@@ -98,9 +98,10 @@ function tidyPath(p,params,ends){
 // A lone % is text. Everything else that can be read is, also the old %u006f form.
 const unescaped=p=>{try{return decodeURIComponent(p);}catch{return p.replace(/%u([0-9a-f]{4})|%([0-7][0-9a-f])/gi,(_,u,x)=>String.fromCharCode(parseInt(u||x,16)));}};
 // Every way a server could read this path, each with and without a slash at the end.
-// Null when it cannot be read at all.
+// Null when it cannot be read at all, or is longer than servers take.
 function pathReadings(u){
   const out=new Set();let p=u.pathname;
+  if(p.length>LONGEST)return null;
   try{decodeURIComponent(p);}catch{return null;}
   for(let i=0;i<4;i++){
     for(const form of new Set([p,p.normalize('NFKC')]))for(const params of [true,false])for(const ends of [true,false]){
@@ -114,6 +115,7 @@ function pathReadings(u){
 }
 // The one plain spelling that an allow rule may match.
 function plainPath(u){
+  if(u.pathname.length>LONGEST)return null;
   try{
     const parts=u.pathname.split('/').map(decodeURIComponent);
     return parts.slice(1,-1).includes('')||parts.some(s=>/[/\\;%\x00-\x1f]/.test(s)||s==='.'||s==='..')?null:parts.join('/');
@@ -166,8 +168,8 @@ function batchReads(body,u){
     let o,list;try{o=strictJSON(text);list=o.requests;}catch{return null;}
     return spelled(o,'requests')&&Array.isArray(list)&&list.length&&list.every(r=>spelled(r,'method','url','headers')&&typeof r.url==='string'&&add(String(r.method).toUpperCase(),r.url,Object.entries(r.headers||{})))?reads:null;
   }
-  const mark=/^(--[^\n]{1,200}?)[ \t]*\n/.exec(text)?.[1];
-  if(!mark)return null;
+  const mark=text.includes('\n')?text.slice(0,text.indexOf('\n')).trimEnd():'';
+  if(!/^--[^\n]{1,200}$/.test(mark))return null;
   const parts=('\n'+text).split('\n'+mark).slice(1),end=parts.pop();
   if(!parts.length||!/^--\s*$/.test(end))return null;
   // A line that starts with two dashes could be the real boundary, so no header may.
@@ -216,22 +218,35 @@ function overrides(u,body){
   return out;
 }
 // Requests carried inside a body, whatever they do. Anything that looks like one counts.
-const MOST=4000; // Far more than a real batch holds, and quick to go through.
-const VERBS='GET|HEAD|OPTIONS|POST|PUT|PATCH|MERGE|DELETE';
+// Null when there are more, or longer ones, than a real batch holds. The page writes this
+// text, so every step goes through it once.
+const MOST=4000,LONGEST=8192;
+const VERBS=new Set(['GET','HEAD','OPTIONS','POST','PUT','PATCH','MERGE','DELETE']);
 function carried(body,u){
-  const out=[],extra=[];
+  const out=[],extra=new Set();
   const add=(method,target)=>{
+    if(out.length>MOST||target.length>LONGEST)return false;
     for(const t of /^\/(?!\/)/.test(target)?[target,'.'+target]:[target])try{out.push([String(method).toUpperCase(),new URL(t,u)]);}catch{}
+    return true;
   };
-  for(const m of body.matchAll(new RegExp('^[ \\t]*('+VERBS+')[ \\t]+([^\\r\\n]{1,4000}?)(?:[ \\t]+HTTP/[\\d.]+)?[ \\t]*\\r?$','gim')))add(m[1],m[2]);
-  for(const m of body.matchAll(/^[ \t]*([\w-]{1,40})[ \t]*:[ \t]*(\w+)[ \t]*\r?$/gm))if(OVERRIDE.test(m[1]))extra.push(m[2].toUpperCase());
+  const rename=v=>{const m=String(v).trim().toUpperCase();if(VERBS.has(m))extra.add(m);};
+  for(const raw of body.split(/[\r\n]+/)){
+    const line=raw.trim(),at=line.search(/[ \t:]/);
+    if(at<1)continue;
+    const word=line.slice(0,at);
+    if(VERBS.has(word.toUpperCase())&&line[at]!==':'){
+      let target=line.slice(at).trim();
+      const last=Math.max(target.lastIndexOf(' '),target.lastIndexOf('\t'));
+      if(last>0&&/^HTTP\/[\d.]{1,8}$/i.test(target.slice(last+1)))target=target.slice(0,last).trim();
+      if(!add(word,target))return null;
+    }else if(OVERRIDE.test(word)){const rest=line.slice(at).trim();if(rest[0]===':')rename(rest.slice(1));}
+  }
   const get=(o,name)=>Object.entries(o).filter(([k])=>fold(k)===name).map(([,v])=>v);
-  try{
-    for(const list of get(JSON.parse(body),'requests'))if(Array.isArray(list))for(const r of list)if(r&&typeof r==='object'){
-      const more=get(r,'headers').flatMap(x=>x&&typeof x==='object'?Object.entries(x).filter(([k])=>OVERRIDE.test(k)).map(([,v])=>String(v)):[]);
-      for(const url of get(r,'url'))if(typeof url==='string')for(const m of [...get(r,'method'),...more])add(m,url);
-    }
-  }catch{}
+  let lists=[];try{const o=JSON.parse(body);if(o&&typeof o==='object')lists=get(o,'requests').filter(Array.isArray);}catch{}
+  for(const r of lists.flat())if(r&&typeof r==='object'){
+    for(const x of get(r,'headers'))if(x&&typeof x==='object')for(const [k,v] of Object.entries(x))if(OVERRIDE.test(k))rename(v);
+    for(const url of get(r,'url'))if(typeof url==='string')for(const m of get(r,'method'))if(!add(m,url))return null;
+  }
   return out.flatMap(([m,x])=>[m,...extra].map(k=>[k,x]));
 }
 function blockedBy(rules,method,u,h,body){
@@ -243,11 +258,13 @@ function blockedBy(rules,method,u,h,body){
     if(!paths)return 'Unreadable request path';
     if(list.some(r=>paths.some(p=>pattern(r).test(p))&&hasQuery(r,u,false,body)))return 'Blocked by method rule';
   }
+  // A body nobody could read may name the blocked method, or hold the value a rule asks for.
+  if(body===null&&method==='POST'&&all.some(r=>!SAFE.includes(r.method)&&r.method!=='WS'&&(pathReadings(u)||[]).some(p=>pattern(r).test(p))))return 'Request body could not be checked';
   if(SAFE.includes(method)||method==='WS'||body===undefined)return '';
   // A batch can carry the very request that the rule is about.
   if(typeof body!=='string')return pathReadings(u)?.some(p=>/\$batch$/i.test(p))===false?'':'Request body could not be checked';
   const inside=carried(body,u);
-  if(inside.length>MOST)return 'Request body could not be checked';
+  if(!inside)return 'Request body could not be checked';
   return inside.some(([m,x])=>blockedBy(rules,m,x,x.hostname.toLowerCase().replace(/\.$/,'')))?'Blocked by method rule':'';
 }
 // Whether the policy judges a request by its method, so that a header may not change it.
@@ -259,6 +276,7 @@ function opened(rules,method,u,h,body){
   const list=rules.filter(r=>r.effect==='allow'&&r.method===method&&onHost(r,h)&&pattern(r).test(p)&&hasQuery(r,u,true));
   if(!list.length)return 'Read-only method policy';
   if(overrides(u,body).some(m=>!SAFE.includes(m)&&m!=='POST'))return 'Request body holds a write';
+  if(body===null)return 'Request body could not be checked';
   if(list.some(r=>!r.body))return '';
   if(typeof body!=='string')return 'Request body could not be checked';
   for(const r of list){
@@ -277,8 +295,8 @@ const erpReads=methodRules([
   {method:'POST',path:'*/graphql',effect:'allow',body:'graphql',note:'GraphQL queries, no mutations'},
   {method:'POST',path:'/services/rest/query/v1/suiteql',effect:'allow',note:'NetSuite SuiteQL query'}
 ]);
-// opts.method is the request method and opts.body the text of its body. A plain
-// address is judged as a GET.
+// opts.method is the request method and opts.body the text of its body: empty when there is
+// none, null when there is one that could not be read. A plain address is judged as a GET.
 function decision(raw,policy,opts={}){
   let u; try{u=new URL(raw)}catch{return 'Invalid address'}
   const h=u.hostname.toLowerCase().replace(/\.$/,'');
@@ -291,11 +309,14 @@ function decision(raw,policy,opts={}){
   const socket=['ws:','wss:'].includes(u.protocol),method=socket?'WS':String(opts.method||'GET').toUpperCase();
   const rules=rulesOf(policy);
   if(!rules)return 'Invalid method rules';
-  const stopped=blockedBy(rules,method,u,h,opts.body);
+  // Whatever goes wrong while reading what a page sent, the request does not pass.
+  let stopped;try{stopped=blockedBy(rules,method,u,h,opts.body);}catch{stopped='Request body could not be checked';}
   if(stopped)return stopped;
+  // An empty batch means the browser did not show us what is in it.
+  if(!policy.readOnly&&method==='POST'&&opts.body===''&&rules.some(r=>r.effect==='block'&&onHost(r,h))&&(pathReadings(u)||[]).some(p=>/\$batch$/i.test(p)))return 'Request body could not be checked';
   if(policy.readOnly&&overrides(u).some(m=>!SAFE.includes(m)))return 'Read-only method policy';
   if(policy.readOnly&&!SAFE.includes(method)){
-    const why=opened(rules,method,u,h,opts.body);
+    let why;try{why=opened(rules,method,u,h,opts.body);}catch{why='Request body could not be checked';}
     if(why)return socket?'WebSockets unavailable in read-only mode':why;
   }
   if(policy.shields&&trackers.some(d=>matches(h,d)))return 'Tracker list';

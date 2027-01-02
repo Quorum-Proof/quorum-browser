@@ -21,7 +21,7 @@ function browser(name,rig,on={}){
  return new Promise(done=>{
   const file=path.join(work,name+'.json');fs.writeFileSync(file,JSON.stringify({scenario:name,key,cert,fingerprint,out,...rig}));
   const child=spawn(require('electron'),['.','--qb-self-test','--qb-managed-suite'],{cwd:root,env:{...process.env,TMPDIR:work,TEMP:work,TMP:work,QB_RIG:file}});
-  let text='',log='';const t=setTimeout(()=>child.kill('SIGKILL'),40000);
+  let text='',log='';let t=setTimeout(()=>{child.kill('SIGKILL');t=setTimeout(()=>{child.stdout?.destroy();child.stderr?.destroy();},3000);},40000);
   child.stdout.on('data',b=>{text+=b;if(text.includes('READY')&&on.ready){const f=on.ready;on.ready=null;f();}});child.stderr.on('data',b=>{log+=b;});
   child.on('close',code=>{clearTimeout(t);const line=text.split('\n').find(l=>l.startsWith('{"ok"'));done({code,result:line?JSON.parse(line):null,refused:(/START REFUSED (.*)/.exec(log)||[])[1]||'',log:log.split('\n').filter(l=>/SELFTEST|Error/.test(l)).slice(0,4).join(' ')});});
  });

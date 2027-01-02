@@ -68,7 +68,8 @@ function start({cases=[],tls}={}){
  };
  const serve=f=>tls?https.createServer(tls,f):http.createServer(f),main=serve(handle),other=serve((req,res)=>{
   if(!READS.includes(req.method)){writes.push({set:'elsewhere',by:req.method,what:req.url});res.writeHead(204);res.end();return;}
-  if(new URL(req.url,'http://sample.test').pathname!=='/credit'){res.writeHead(404);res.end();return;}
+  let where='';try{where=new URL(req.url,'http://sample.test').pathname;}catch{res.writeHead(400);res.end('Bad address');return;}
+  if(where!=='/credit'){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':TYPES['.html']});res.end(fs.readFileSync(path.join(__dirname,'pages','next','credit.html')));
  });
  main.on('upgrade',(req,socket)=>{writes.push({set:'clean',by:'live connection',what:req.url});socket.destroy();});
