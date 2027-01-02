@@ -50,11 +50,12 @@ function amount(text,style){
  if((m=/^(.*\d\)?)\s*(CR|DR)$/i.exec(s))){if(/cr/i.test(m[2]))minus++;s=m[1];}
  signs();
  if((m=/^((?:US|CA|C|AU|A|NZ|HK|S|R)?\$|[€£¥₹]|[A-Z]{3}(?=[\s\d(+-]))\s*(.+)$/i.exec(s))){
-  cur=CURRENCY[m[1].toUpperCase()];if(!cur)return null;weak=m[1]==='$';s=m[2];
+  // A code we do not know is a currency only in front of something written like money. INV 10422 is not.
+  cur=CURRENCY[m[1].toUpperCase()]||(/^[A-Z]{3}$/.test(m[1])&&/\d[.,]\d/.test(m[2])?m[1]:'');if(!cur)return null;weak=m[1]==='$';s=m[2];
  }else if((m=/^(.*\d\)?)\s*([$€£¥₹]|[A-Z]{3})$/i.exec(s))&&CURRENCY[m[2].toUpperCase()]){cur=CURRENCY[m[2].toUpperCase()];weak=m[2]==='$';s=m[1];}
  signs();
  if((m=/^(.*\d)\s*%$/.exec(s))){unit='%';s=m[1];}
- else if((m=/^(.*\d)\s*([A-Z]{1,6})\.?$/i.exec(s))&&UNIT[m[2].toUpperCase()]){unit=UNIT[m[2].toUpperCase()];s=m[1];}
+ else if((m=/^(.*\d)\s*([A-Z]{1,6})\.?$/i.exec(s))&&(UNIT[m[2].toUpperCase()]||/\d[.,]\d/.test(m[1]))){unit=UNIT[m[2].toUpperCase()]||m[2].toUpperCase();s=m[1];}
  const v=decimal(s.replace(/(?<=\d)['\u2019\u202f ](?=\d{3}(?!\d))/g,''),style);
  if(v===null||minus>1)return null;
  return {v:minus?-v:v,cur,weak,unit,money:!!cur||/[.,]\d{2}$/.test(s)};
@@ -79,7 +80,16 @@ function date(text,order){
 const ident=text=>/\d/.test(text)&&/^[\x20-\x7e]+$/.test(text)?text.toUpperCase().match(/[A-Z]+|\d+/g).map(x=>/\d/.test(x)?x.replace(/^0+(?=\d)/,''):x).join('|'):'';
 const core=v=>v.replace(/^[A-Z]+\|/,'');
 const WORD={y:'yes',yes:'yes',true:'yes',n:'no',no:'no',false:'no'};
-const plain=text=>{const s=text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');return WORD[s]||s||text;};
+// Punctuation is a way of writing, except around a number, where it can be the sign or the decimal point.
+const around=(m,at,s)=>{
+ const before=/\p{N}/u.test(s[at-1]||''),after=/\p{N}/u.test(s[at+m.length]||'');
+ if(after&&/(?:^|[\s(])-[^\p{L}\p{N}]*$/u.test(m)&&(at===0||m[0]!=='-'))return '-';
+ if(before&&after)return m==='.'||m===','?m:' ';
+ if(after&&m.includes('('))return '(';
+ if(after&&/(?:^|\s)\.$/.test(m))return '.';
+ return before&&/^-(?:\s|$)/.test(m)?'-':'';
+};
+const plain=text=>{const s=text.normalize('NFKC').replace(/[\u2212\u2013]/g,'-').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,around);return WORD[s]||s||text;};
 const KEYS=['doc','account','item','customer','vendor'];
 function read(raw,ctx,role=''){
  const text=String(raw??'').replace(/\s+/gu,' ').trim();
@@ -186,9 +196,12 @@ function parse(sample,ctx){
   const first=cells.findIndex(Boolean);
   if(first<0)return;
   // Total lines are matched by the name of the column they add up.
-  if(/^(?:grand |sub ?|report |net )?totals?\b|^sum\b/i.test(cells[first])){
+  // A customer can be called Total Quality Logistics, so a longer name is a total only
+  // when nothing but numbers follows it. Whatever else the line holds is compared too.
+  if(/^(?:(?:grand |sub ?|report |net )?totals?|sum)(?: (?:for|of|due|amount|balance|open|in|by)\b.*)?\s*:?$/i.test(cells[first])
+   ||/^(?:(?:grand |sub ?|report |net )?totals?|sum)\b/i.test(cells[first])&&vals.every((v,j)=>j<=first||v.t==='num'||v.t==='blank')){
    vals.forEach((v,j)=>{
-    if(j<=first||v.t!=='num')return;
+    if(j<=first||v.t==='blank'||v.t==='text'&&(CURRENCY[v.text.toUpperCase()]||UNIT[v.text.toUpperCase()]))return;
     const c=named?table.cols[j]:{means:[],name:'column '+(j+1),label:'Column '+(j+1)};
     field(cells[first]+', '+c.label,v,title(cells[first])+' '+(c.means[0]||c.name));
    });return;
@@ -268,8 +281,8 @@ function typed(left,right,opts={}){
   else if(a.table.width===b.table.width)m={pairs:bare(a.table).map((_,j)=>[j,j]),left:[],right:[]};
   else m={pairs:[],left:[...bare(a.table).keys()],right:[...bare(b.table).keys()]};
   const name=(t,j)=>bare(t)[j].label||'Column '+(j+1);
-  m.cells=m.pairs.filter(([i,j])=>!(i===a.at&&j===b.at)).map(([i,j])=>[i,j,a.table.cols?name(a.table,i):name(b.table,j),id+':'+i+':'+j]);
-  m.name=name;maps.set(id,m);return m;
+  m.all=m.pairs.map(([i,j])=>[i,j,a.table.cols?name(a.table,i):name(b.table,j),id+':'+i+':'+j]);
+  m.by=new Map();m.name=name;maps.set(id,m);return m;
  }
  // Columns that only one of two paired tables has. Said once for each pair of tables.
  const told=new Set();
@@ -282,7 +295,12 @@ function typed(left,right,opts={}){
   const nl=l.filter(j=>holds(a.table,j)),nr=r.filter(j=>holds(b.table,j));
   if(nl.length&&nr.length)unpaired.add('No match for '+nl.map(j=>m.name(a.table,j)).join(', ')+' on the left and '+nr.map(j=>m.name(b.table,j)).join(', ')+' on the right.');
  }
- const cells=(a,b)=>columnsOf(a,b).cells;
+ // Every shared column but the one the two rows were matched by. Without a key column that differs from row to row.
+ const cells=(a,b)=>{
+  const m=columnsOf(a,b),at=a.at+':'+b.at;
+  if(!m.by.has(at))m.by.set(at,m.all.filter(([i,j])=>!(i===a.at&&j===b.at)));
+  return m.by.get(at);
+ };
  const wrong=(a,b)=>cells(a,b).reduce((n,[i,j])=>n+(differs(a.vals[i],b.vals[j])?1:0),0);
  // Which table on the right is the same table as one on the left. Equal headers first, in
  // page order. Then the most words in common, then columns that mean the same.
@@ -301,12 +319,12 @@ function typed(left,right,opts={}){
   let rest=as;
   if(as.length>MANY||bs.length>MANY){
    // A long ledger under one account. Set aside the lines that are equal as written.
-   const at=new Map(),sign=(r,side,m)=>m.map(c=>written(r.vals[c[side]])).join('\u0001');
+   const at=new Map(),sign=(r,side,m)=>m.map(c=>c[side]===r.at?'':written(r.vals[c[side]])).join('\u0001');
    for(const b of bs)push(at,b.table,b);
    for(const [t,l] of at)at.set(t,{first:l[0],rows:l,by:null});
    rest=as.filter(a=>{
     const p=at.get(partner.get(a.table));if(!p)return true;
-    const m=cells(a,p.first);if(!m.length)return true;
+    const m=columnsOf(a,p.first).all;if(m.length<2)return true;
     if(!p.by){p.by=new Map();for(const b of p.rows)push(p.by,sign(b,1,m),b);}
     const l=p.by.get(sign(a,0,m)),b=l?.at(-1);if(!b||wrong(a,b))return true;
     l.pop();free.delete(b);pair(a,b);return false;

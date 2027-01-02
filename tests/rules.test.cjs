@@ -63,6 +63,25 @@ t('a GraphQL request passes only as a query',()=>{
  for(const q of ['mutation { post(id:1) { id } }','query A { a } mutation B { b }','subscription { x }','fragment F on I { id } mutation { x }','query { a','}{ a','',{extensions:{persistedQuery:{sha256Hash:'x'}}},[{query:'{a}'},{query:'mutation{b}'}],[]])assert.equal(go(q),'Request body holds a write',JSON.stringify(q));
  assert.equal(ask('/graphql',p,'POST','query { a }'),'Request body holds a write');
 });
+t('a mutation cannot hide behind an escaped quote or in the address',()=>{
+ const p=rules(erpReads),go=(q,path='/graphql')=>ask(path,p,'POST',JSON.stringify({query:q}));
+ assert.equal(go('query Q{a(x:"""\\""" """)} mutation M{del} query R{a(x:"""b""")}'),'Request body holds a write');
+ assert.equal(go('query{a(x:"""say \\""" mutation{b} """)}'),'');
+ for(const q of ['{a(x:"open)}','{a(x:"""open)}','{a(x:"""open\\""")}'])assert.equal(go(q),'Request body holds a write',q);
+ for(const k of ['query','QUERY','operationName','variables','extensions','%71uery','query[]'])assert.equal(go('{a}','/graphql?'+k+'=mutation{b}'),'Request body holds a write',k);
+ assert.equal(go('{a}','/graphql?tenant=7'),'');
+});
+t('a batch part may hold only real headers',()=>{
+ const p=rules(erpReads),go=b=>ask('/x/$batch',p,'POST',b.join('\r\n')),H='Content-Type: application/http';
+ assert.equal(go(['--a',H,'','GET /x HTTP/1.1','Accept: a/b','','--a--','']),'');
+ for(const [what,b] of Object.entries({
+  'another boundary among the headers':['--a:1',H,'','GET /x HTTP/1.1','--b:',H,'','','--a:1','','DELETE /x HTTP/1.1',H,'','GET /y HTTP/1.1','--b:--','','--a:1--',''],
+  'a blank line first':['--a','','DELETE /x HTTP/1.1',H,'','GET /y HTTP/1.1','','--a--',''],
+  'a request line among the headers':['--a','DELETE /x HTTP/1.1',H,'','GET /y HTTP/1.1','','--a--',''],
+  'dashes before a header name':['--a',H,'','GET /x HTTP/1.1','--b: 1','','--a--',''],
+  'a longer mark':['--a',H,'','GET /x HTTP/1.1','','--ab',H,'','GET /y HTTP/1.1','','--a--','']
+ }))assert.equal(go(b),'Request body holds a write',what);
+});
 t('a live connection needs its own rule',()=>{
  const p=rules([{method:'WS',path:'/live/*',effect:'allow'}]);
  assert.equal(decision('wss://erp.example.test/live/orders',p),'');
