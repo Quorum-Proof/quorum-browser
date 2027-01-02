@@ -7,14 +7,18 @@ const {record}=require('./lib/refusals.cjs');
 const {clean,gaps,source}=require('./lib/extract.cjs');
 const {Audit}=require('./lib/audit.cjs');
 const {compare}=require('./lib/compare.cjs');
-const {confirmProof,proof}=require('./lib/control.cjs');
+const {confirmCheck,confirmProof,namedCheck,proof}=require('./lib/control.cjs');
+const {Refusal,accept,discover,keysFor,trusted}=require('./lib/managed.cjs'),{ActivityExport,poster}=require('./lib/siem.cjs'),{seal}=require('./lib/tieout.cjs');
 const testMode=process.argv.includes('--qb-self-test');
-const managed=process.argv.includes('--managed');
-const root=app.getPath('appData'),control=path.join(root,'QuorumProof','Browser');
+// Tests and the demo run from source and bring their own policy folder. A packaged
+// browser cannot.
+const rig=!app.isPackaged&&(testMode&&process.argv.includes('--qb-managed-suite')||process.argv.includes('--qb-demo'))?require('../tests/erp/managed-driver.cjs'):null;
+const root=app.getPath('appData'),place=rig?.place||discover({...(testMode?{folders:[]}:{}),personal:path.join(root,'QuorumProof','Browser'),flag:process.argv.includes('--managed')});
+const managed=!!place,control=place?.dir||'';
 // Developer preview on Windows keeps guest site data in memory. The local
 // bookmark/workspace file remains separate and is never a credential store.
 const partition=managed?'managed':process.platform==='win32'?'windows-temporary':'persist:personal';
-const dataPath=testMode?fs.mkdtempSync(path.join(os.tmpdir(),'qb-run-')):path.join(root,'Quorum Browser',managed?'Managed':'Personal');
+const dataPath=rig?rig.data:testMode?fs.mkdtempSync(path.join(os.tmpdir(),'qb-run-')):path.join(root,'Quorum Browser',managed?'Managed':'Personal');
 fs.mkdirSync(dataPath,{recursive:true,mode:0o700});
 app.setPath('userData',dataPath);
 app.setName('Quorum Browser');
@@ -24,7 +28,8 @@ const shellURL=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
 const icon=path.join(__dirname,'assets','mark.png');
 const sandbox={nodeIntegration:false,nodeIntegrationInSubFrames:false,nodeIntegrationInWorker:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,plugins:false,devTools:false,experimentalFeatures:false,disableDialogs:true,autoplayPolicy:'user-gesture-required'};
 let win,profile,guard,audit,halted=false,closing=false,active=0,paired=0,next=1,privateSession;
-let blocked=0,downloads=[],events=[],closed=[],proofResult=null,checking=false;
+let blocked=0,downloads=[],events=[],closed=[],proofResult=null,checking=false,tied=null;
+let copy=null,ownKey=false,renewing=false,stock=false;
 const tabs=new Map(), sessions=new Set(), certs=new WeakMap();
 let rect={x:0,y:109,width:900,height:560}, refresh;
 const current=()=>tabs.get(active);
@@ -43,13 +48,34 @@ function stop(reason){
  if(win&&!win.isDestroyed())win.destroy();
  app.exit(2);
 }
-function ready(){if(halted)return false;if(guard&&!guard.live()){stop('Managed access changed or expired. Contact your Runtime operator.');return false;}return true;}
+// A newer signed policy arrived. Start again under it, with nothing left open.
+function restart(){
+ if(halted)return;
+ try{const e=audit.add('policy.renewed','restarting');copy?.push(e);}catch{}
+ halted=true;
+ for(const d of downloads)d.item?.cancel();
+ for(const t of tabs.values())drop(t);
+ if(testMode)return rig.restarted();
+ app.relaunch({args:process.argv.slice(1).filter(a=>!/^https?:/i.test(a))});app.exit(0);
+}
+function ready(){
+ if(halted||renewing)return false;
+ if(guard&&!guard.live()){
+  const over=()=>stop('Managed access changed or expired. Contact your Runtime operator.');
+  if(!guard.changed){over();return false;}
+  // The new file may still be arriving. Nothing loads while it settles.
+  renewing=true;setTimeout(()=>{if(guard.renewed())restart();else over();},testMode?80:1500);
+  return false;
+ }
+ if(copy?.mustStop){stop('Activity could not be sent to your company log system, and your policy requires it. Browsing stopped.');return false;}
+ return true;
+}
 function note(event,detail='',url=''){
  if(!ready())return false;
  let origin='';
  try{if(url)origin=new URL(url).origin;}catch{}
  if(audit){
-  try{audit.add(event,detail,origin);}catch{stop('Managed activity could not be recorded. Browsing stopped.');return false;}
+  try{const e=audit.add(event,detail,origin);copy?.push(e);}catch{stop('Managed activity could not be recorded. Browsing stopped.');return false;}
  }else{events.unshift({action:event,detail,at:new Date().toISOString()});events.length=Math.min(events.length,50);}
  return true;
 }
@@ -62,7 +88,10 @@ function snapshot(){
  return {active,paired,managed,volatileSites:!partition.startsWith('persist:'),blocked,version:app.getVersion(),chromium:process.versions.chrome,checking,proofResult,
   tabs:[...tabs.values()].map(t=>({id:t.id,url:t.url,title:t.title,refused:t.refused||[],secret:t.secret,pinned:t.pinned,muted:t.muted,baseline:t.baseline||null,loading:t.loading,error:t.error,home:!t.view&&!t.error,zoom:t.zoom,back:!!(live(t)&&wc(t).navigationHistory.canGoBack()),forward:!!(live(t)&&wc(t).navigationHistory.canGoForward())})),
   cert,history:profile.history,marks:profile.marks,sets:profile.sets,engine:profile.engine,remember:profile.remember,
-  policy:{httpsOnly:profile.policy.httpsOnly,readOnly:profile.policy.readOnly,shields:profile.policy.shields,downloads:profile.policy.downloads,exportFiles:profile.policy.exportFiles,allow:profile.policy.allow,block:profile.policy.block,methodRules:profile.policy.methodRules||[],workspace:guard?.policy.workspace||'',expires:guard?.policy.expires||0},
+  policy:{httpsOnly:profile.policy.httpsOnly,readOnly:profile.policy.readOnly,shields:profile.policy.shields,downloads:profile.policy.downloads,exportFiles:profile.policy.exportFiles,allow:profile.policy.allow,block:profile.policy.block,methodRules:profile.policy.methodRules||[],workspace:guard?.policy.workspace||'',expires:guard?.policy.expires||0,
+   version:guard?.policy.policyVersion||0,signer:guard?.policy.signer||'',ownKey,machine:!!place?.machine},
+  stock,copy:copy?.status()||null,checks:Object.entries(guard?.policy.checks||{}).map(([id,c])=>({id,title:c.title})),
+  tied:tied&&{title:tied.title,ties:tied.receipt.ties,complete:tied.receipt.complete,values:tied.receipt.values,broken:tied.receipt.broken,outside:tied.receipt.outside,job:tied.receipt.job,passed:tied.receipt.runtime.passed,rows:tied.receipt.rows.filter(r=>r.ties===false).slice(0,60)},
   events:audit?[...audit.tail].reverse():events,head:audit?.head||'',records:audit?.seq||0,
   downloads:downloads.map(v=>({name:v.name,received:v.received,total:v.total,state:v.state,id:v.id})),trackerCount:trackers.length};
 }
@@ -354,7 +383,7 @@ async function checkPage(t,saveBaseline){
  note('page.check',t.baseline.outcome,before);
  update();
 }
-async function comparison(){
+async function comparison(opts={}){
  const a=current(),b=tabs.get(paired);
  if(!live(a)||!live(b)||a.error||b.error)throw Error('Open two pages in split view.');
  const [left,right]=[a,b].sort((x,y)=>x.id-y.id);
@@ -362,11 +391,34 @@ async function comparison(){
  const before=[left.url,right.url];
  const values=await Promise.all([readPage(wc(left)),readPage(wc(right))]);
  if(!ready()||!live(left)||!live(right)||left.error||right.error||![left.id,right.id].includes(active)||![left.id,right.id].includes(paired)||before[0]!==left.url||before[1]!==right.url||left.loading||right.loading)throw Error('Pages changed. Wait until both finish loading.');
- const result=compare(...values);
+ const result=compare(...values,opts);
+ result.readings=values.map(v=>hash(v.text));result.unread=values.map(v=>gaps(v).length);
  result.names=[left.title,right.title];
  result.refused=[left,right].map(t=>t.refused||[]);
  if(!left.secret&&!right.secret)note('comparison',result.verdict+', '+result.typed.count+' differences, '+(result.typed.compared.cells+result.typed.compared.fields)+' values');
  return result;
+}
+// Ask a named check from the policy what the books hold for the values on two pages.
+async function tieOut(id){
+ const c=await comparison({values:true}),[left,right]=c.readings,p=guard.policy,title=p.checks?.[id]?.title;
+ const job=namedCheck(control,guard,id,{values:c.typed.values,context:{workspace:p.workspace,policy:p.policyVersion,policy_sha256:p.digest,browser:app.getVersion(),screens:{left,right},unread:{left:c.unread[0],right:c.unread[1]}}});
+ // Its fingerprint matched. If other users could change the file, it might not match when it starts.
+ trusted(place,'check-'+id+(process.platform==='win32'?'.exe':''));
+ if(!(await(testMode?rig.approve:confirmCheck)(win,title,job)))return;
+ if(!note('check.request',id+', '+job.claims+' values'))return;
+ checking=true;tied=null;update();
+ try{
+  const receipt=await job.run();
+  if(note('check.result',receipt.job+', '+(receipt.ties?'ties':receipt.broken+' differ')))tied={title,receipt};
+ }catch(e){note('check.unavailable',id+', result unverified');throw e;}
+ finally{checking=false;update();}
+}
+async function saveTie(){
+ if(!tied)return;
+ if(!profile.policy.exportFiles)throw Error('Your policy does not allow saving files.');
+ const text=seal(tied.receipt),{canceled,filePath}=await dialog.showSaveDialog(win,{title:'Save this receipt',defaultPath:'QuorumProof-receipt-'+tied.receipt.job+'.json',filters:[{name:'JSON',extensions:['json']}]});
+ if(canceled||!filePath||!note('export','receipt '+tied.receipt.job))return;
+ fs.writeFileSync(filePath,text,{mode:0o600});notice('Saved receipt · SHA-256 '+hash(text).slice(0,16));
 }
 async function captureVisible(contents){
  for(let attempt=0;attempt<4;attempt++){
@@ -535,23 +587,36 @@ async function doAction(cmd,arg){
     try{
       if(!(await confirmProof(win,arg)))return;
       if(!note('runtime.request','offline stock test'))return;
+      trusted(place,process.platform==='win32'?'quorum-check.exe':'quorum-check');
       const receipt=await proof(control,guard,arg);
       if(note('runtime.verified',receipt.job))proofResult=receipt;
     }catch{note('runtime.unavailable','result unverified');notice('No verified result. Check Runtime before trying again.');}
     finally{checking=false;update();}
     break;
    }
+   case 'tieOut':if(managed&&!checking&&typeof arg==='string'&&(!testMode||rig))await tieOut(arg);break;
+   case 'tieSave':await saveTie();break;
    default:break;
   }
   update();
  }catch(e){notice(e instanceof TypeError?'The request could not be completed.':String(e.message).slice(0,150));return null;}
 }
-function start(){
- if(managed){
-  guard=management(control,fs.readFileSync(path.join(__dirname,'assets','management.pub')));
-  if(!guard.live())throw Error('Managed workspace is stopped.');
-  audit=new Audit(path.join(dataPath,'activity.jsonl'));
- }
+// Everything that has to hold before a managed browser opens its window.
+async function startManaged(){
+ const {keys,own}=keysFor(place,fs.readFileSync(path.join(__dirname,'assets','management.pub')));ownKey=own;
+ try{guard=management(control,keys);}catch(e){throw new Refusal('The policy on this computer cannot be used. '+(e instanceof SyntaxError||e.code?'It is missing or damaged.':e.message)+' Contact your administrator.');}
+ if(!guard.live())throw new Refusal('This managed workspace is stopped. Contact your administrator.');
+ try{audit=new Audit(path.join(dataPath,'activity.jsonl'));}catch{throw new Refusal('The activity log on this computer cannot be used. Contact your administrator.');}
+ const p=guard.policy;stock=!!p.connector&&fs.existsSync(path.join(control,process.platform==='win32'?'quorum-check.exe':'quorum-check'));
+ try{accept(p,path.join(dataPath,'policy-version.json'),audit.policy);}catch(e){audit.add('policy.refused','version '+p.policyVersion);throw e;}
+ audit.add('policy.accepted','version '+p.policyVersion+' digest '+p.digest);
+ if(!p.activityExport)return;
+ const ses=session.fromPartition('activity-export',{cache:false});rig?.trust(ses);
+ copy=new ActivityExport({config:p.activityExport,log:audit.file,dir:dataPath,send:poster(ses,p.activityExport.endpoint)});
+ if(copy.mustStop||p.activityExport.required&&!await copy.flush(Math.min(10000,p.activityExport.maxDelaySeconds*1000)))throw new Refusal('Your company log system cannot be reached, and your policy requires it. Check the connection and open the browser again.');
+}
+async function start(){
+ if(managed)await startManaged();
  profile=require('./lib/profile.cjs')(dataPath,guard);
  const shellSession=session.fromPartition('trusted-shell',{cache:false});
  shellSession.setPermissionRequestHandler((_c,_p,cb)=>cb(false));
@@ -578,12 +643,13 @@ function start(){
  openTab();note('browser.open',managed?'managed':'personal');
  win.loadURL(shellURL).then(async()=>{
   if(testMode){try{
-   const qa=require(!app.isPackaged&&process.argv.includes('--qb-erp-suite')?'../tests/erp/driver.cjs':'./test-driver.cjs');
-   const value=await qa({win,tabs,snapshot,doAction,managed,ready,guard,profile,control,openTab,clearLocalData,shortcuts,certificateError,partition,captureVisible,readPage});
+   const qa=rig?.drive||require(!app.isPackaged&&process.argv.includes('--qb-erp-suite')?'../tests/erp/driver.cjs':'./test-driver.cjs');
+   const value=await qa({win,tabs,snapshot,doAction,managed,ready,guard,profile,control,openTab,clearLocalData,shortcuts,certificateError,partition,captureVisible,readPage,tied:()=>tied});
    closing=true;
    process.stdout.write(JSON.stringify(value)+'\n',()=>app.exit(0));
   }catch(e){console.error('SELFTEST FAIL',String(e.stack).slice(0,1250));app.exit(1);}return;}
   win.show();win.focus();
+  if(rig)return rig.open({win,doAction,snapshot,tabs});
   if(!managed&&process.platform==='win32')notice('Windows preview. Site data expires on exit. Saved pages and history stay on this device.');
   if(profile.recovered)notice('The old profile was archived. Check site controls before browsing.');
   const url=process.argv.find(x=>/^https?:\/\//i.test(x));if(url&&!profile.recovered)navigate(current(),url);
@@ -602,5 +668,5 @@ app.on('open-url',(e,url)=>{e.preventDefault();if(win&&!testMode&&/^https?:\/\//
 if(!app.requestSingleInstanceLock()){app.quit();}
 else{
  app.on('second-instance',(_e,args)=>{if(win&&!win.isDestroyed()){win.restore();win.show();win.focus();const url=args.find(x=>/^https?:\/\//i.test(x));if(url)openTab(url);}});
- app.whenReady().then(start).catch(()=>{if(!testMode)dialog.showErrorBox('Cannot start Quorum Browser',managed?'Check the signed policy, local activity log and Runtime availability.':'Check the application files and local profile.');app.exit(1);});
+ app.whenReady().then(start).catch(e=>{if(testMode)console.error('START REFUSED',e?.message);else dialog.showErrorBox('Cannot start Quorum Browser',e instanceof Refusal?e.message:managed?'Check the signed policy, local activity log and Runtime availability.':'Check the application files and local profile.');app.exit(1);});
 }

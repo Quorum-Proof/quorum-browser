@@ -7,7 +7,8 @@ const meta=require('../package.json');
  const platform=process.argv[2]||process.platform,arch=process.argv[3]||process.arch;
  if(!['darwin','linux','win32'].includes(platform)||!['arm64','x64'].includes(arch))throw Error('Invalid target.');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qb-stage-'));
- const out=path.resolve(process.argv[4]||'artifacts'),name=meta.productName;
+ // Chromium's sandbox helper on Linux cannot start an app from a path with a space in it.
+ const out=path.resolve(process.argv[4]||'artifacts'),name=platform==='linux'?'quorum-browser':meta.productName;
  const {devDependencies,scripts,...production}=meta;
  try{
   fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify(production));

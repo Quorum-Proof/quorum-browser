@@ -94,6 +94,7 @@ h1 span{color:var(--blue);background:linear-gradient(95deg,#006bcc,#464bdd,#7840
 #contents .sides small{margin:0}
 #contents details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
 #contents summary{font-weight:700;cursor:pointer;padding:4px 0}
+#contents button+.value{margin-top:16px}
 #contents .value{font-size:23px;font-weight:700;color:#0a6755}
 #contents .negative{color:#a34212}
 body.narrow #launchers{grid-template-columns:repeat(2,1fr)}

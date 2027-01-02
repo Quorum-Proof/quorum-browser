@@ -320,6 +320,11 @@ function typed(left,right,opts={}){
  // Rows under one key. In the same table first, equal rows before the closest ones. Only
  // what is left over may match a row of another table, and only on a column they share.
  const lost={left:[],right:[]};
+ // For a named check: the document, what kind of value it is, and both screens.
+ const means=(r,j)=>r?.table.cols?.[j]?.means[0]||'';
+ const ask=(r,line,field,x,y)=>{if(opts.values&&field)values.push({key:r.key,line,field,left:x||null,right:y||null});};
+ const lineOf=r=>{const j=r.table.cols?.findIndex(c=>c.means.includes('line'))??-1;return j>=0?r.vals[j].v:'';};
+ const askAlone=(r,side)=>{if(opts.values)r.vals.forEach((v,j)=>{const field=means(r,j);if(j!==r.at&&field!=='line')ask(r,lineOf(r),field,side==='left'?v:null,side==='left'?null:v);});};
  function settle(as,bs){
   const free=new Set(bs),home=(a,b)=>partner.get(a.table)===b.table,shares=(a,b)=>cells(a,b).length>0;
   let rest=as;
@@ -336,7 +341,8 @@ function typed(left,right,opts={}){
     l.pop();free.delete(b);pair(a,b);return false;
    });
    if(rest.length>MANY||free.size>MANY){
-    say('value',as[0].name,'',null,null,rest.length+' lines on the left and '+free.size+' on the right do not match',as[0].n);return;
+    say('value',as[0].name,'',null,null,rest.length+' lines on the left and '+free.size+' on the right do not match',as[0].n);
+    for(const a of rest)askAlone(a,'left');for(const b of free)askAlone(b,'right');return;
    }
   }
   const round=(fits,exact)=>{rest=rest.filter(a=>{
@@ -349,6 +355,7 @@ function typed(left,right,opts={}){
   lost.left.push(...rest);
   for(const b of free){
    const twin=bs.some(x=>x!==b&&!free.has(x)&&x.table===b.table&&x.vals.every((v,j)=>!differs(v,b.vals[j])));
+   if(twin)askAlone(b,'right');
    if(twin)say('duplicate-row',b.name,'',null,null,'Listed '+bs.length+' times on the right, '+as.length+' on the left',b.n);else lost.right.push(b);
   }
  }
@@ -358,7 +365,7 @@ function typed(left,right,opts={}){
    const x=a.vals[i],y=b.vals[j],kind=differs(x,y);
    compared.cells++;zero(x,y);
    push(columns,id,{kind,key:a.name,name,x,y,at:a.n});
-   if(opts.values)values.push({key:a.name,field:name,left:x,right:y});
+   const field=means(a,i)||means(b,j);if(field!=='line')ask(a,lineOf(a)||lineOf(b),field,x,y);
   }
  }
  const group=rows=>{const m=new Map();for(const r of rows)push(m,r.kind+'\n'+r.key,r);return m;};
@@ -378,6 +385,7 @@ function typed(left,right,opts={}){
   const byTable=new Map();
   for(const l of [...groups.values(),lost[side]])for(const r of l)push(byTable,r.table,r);
   for(const [t,rows] of byTable){
+   for(const r of rows)askAlone(r,side);
    const names=(t.cols||[]).map(c=>c.label).filter(Boolean).slice(0,6).join(', '),size=rows.length+(rows.length===1?' row':' rows')+(names?' ('+names+')':'');
    if(opts.short?.[other]||!touched.has(t)&&opts.unread?.[other])unpaired.add(size+' only on the '+side+' page. The '+other+' page was not read in full, so they may be there.');
    else if(touched.has(t)||rows.length===1)for(const r of rows)say(kind+'-row',r.name,'',null,null,'Only on the '+side,r.n);
@@ -404,7 +412,7 @@ function typed(left,right,opts={}){
   const as=L.fields.get(fl[i].name),bs=R.fields.get(fr[j].name),name=L.written.get(fl[i].name),[a,b]=leftOver(as,bs);
   compared.fields+=Math.max(as.length,bs.length);
   if(as.length===1&&bs.length===1)zero(as[0],bs[0]);
-  if(opts.values&&as.length===1&&bs.length===1)values.push({key:'',field:name,left:as[0],right:bs[0]});
+  if(opts.values&&as.length===1&&bs.length===1)values.push({key:'',line:'',field:/^total /.test(fl[i].name)?fl[i].name:fl[i].means[0]||fr[j].means[0]||'',left:as[0],right:bs[0]});
   // Two panels can both say Total. The same values in another order may belong to the other one.
   if(!a.length&&!b.length&&as.some((x,n)=>differs(x,bs[n])))unpaired.add(name+' appears '+as.length+' times with the same values in another order. Check which one belongs where.');
   a.forEach((x,n)=>{const y=b[n];y?say(differs(x,y),'',name,x,y):say('missing-value','',name,x,null,'Only on the left');});

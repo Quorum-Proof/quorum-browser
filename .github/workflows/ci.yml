@@ -40,6 +40,26 @@ jobs:
           QB_VIRTUAL_DISPLAY: '1'
       - name: Twelve planted faults, three clean runs
         run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run erp
+      - name: Company policy, activity export and the books
+        run: xvfb-run -a -s "-screen 0 1720x1080x24" npm run managed
+      - name: The demo opens both systems under the sample policy
+        run: |
+          timeout 20 xvfb-run -a -s "-screen 0 1720x1080x24" npm run demo > demo.txt || true
+          cat demo.txt
+          test "$(grep -c 'Company log.*navigation' demo.txt)" -ge 2
+      - name: A packaged browser works and ignores the test switches
+        run: |
+          npm run package -- linux x64 "$RUNNER_TEMP/package"
+          app=$(dirname "$(find "$RUNNER_TEMP/package" -name quorum-browser -type f | head -1)")
+          sudo chown root:root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"
+          echo '{"policy":"/nowhere","data":"/nowhere"}' > "$RUNNER_TEMP/rig.json"
+          xvfb-run -a -s "-screen 0 1720x1080x24" "$app/quorum-browser" --qb-self-test --qb-managed-suite --qb-demo --qb-erp-suite > packaged.txt || echo "Exit $?"
+          ls -l "$app/chrome-sandbox"
+          cut -c1-300 packaged.txt | tail -20
+          grep -q '"ok":true,"managed":false' packaged.txt
+        env:
+          QB_VIRTUAL_DISPLAY: '1'
+          QB_RIG: ${{ runner.temp }}/rig.json
       - name: Parts list, checked against npm's own
         run: |
           npm run sbom

@@ -2,13 +2,15 @@
 // One command: npm run erp. Starts Quorum Browser on the sample systems, prints
 // what it caught, and exits 0 only when all twelve faults are caught and three
 // clean runs raise no alarm. Results and screenshots go to artifacts/erp.
-const {spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
+const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.join(__dirname,'..','..'),out=path.resolve(process.argv[2]||path.join(root,'artifacts','erp')),began=Date.now();
 fs.mkdirSync(out,{recursive:true});
 fs.rmSync(path.join(out,'results.json'),{force:true}); // An earlier pass must not stand in for this run.
+// The browsers keep their temporary profiles in here, and it goes away at the end.
+const work=fs.mkdtempSync(path.join(os.tmpdir(),'qb-'));
 // The two parts share nothing, so they run at the same time.
 const part=name=>new Promise(done=>{
- const child=spawn(require('electron'),['.','--qb-self-test','--qb-erp-suite','--qb-part='+name],{cwd:root,env:{...process.env,QB_ERP_OUT:out,QB_ERP_TRACE:'1'}});
+ const child=spawn(require('electron'),['.','--qb-self-test','--qb-erp-suite','--qb-part='+name],{cwd:root,env:{...process.env,TMPDIR:work,TEMP:work,TMP:work,QB_ERP_OUT:out,QB_ERP_TRACE:'1'}});
  let text='',log='';let timer=setTimeout(()=>{
   child.kill('SIGKILL');
   // A helper process can keep the pipes open. Three seconds later the run ends without them.
@@ -25,6 +27,7 @@ const part=name=>new Promise(done=>{
 });
 const say=(ok,...s)=>console.log((ok?'PASS  ':'FAIL  ')+s.filter(Boolean).join('  '));
 Promise.all([part('reader'),part('screens')]).then(([a,r])=>{
+ fs.rmSync(work,{recursive:true,force:true,maxRetries:3});
  // The exit code is set and the process ends by itself, so no output is cut off.
  if(!a||!r){process.exitCode=1;return;}
  r.reader=a.reader;r.skipped=a.skipped||[];r.ok=a.ok&&r.ok;r.seconds=Math.round((Date.now()-began)/100)/10;
