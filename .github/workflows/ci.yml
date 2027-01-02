@@ -80,8 +80,9 @@ jobs:
           retention-days: 7
 
   # The only job that can sign. It runs no npm and nothing from this repository, so a
-  # bad build script cannot reach the signing sign-in. Trunk only, and the
-  # release-signing environment should require a reviewer as well.
+  # bad build script cannot reach the signing sign-in. Trunk only.
+  # Required before any AZURE_ or ARTIFACT_SIGNING_ setting is added: the release-signing
+  # environment must have a required reviewer and allow only trunk. This file cannot check it.
   windows-sign:
     name: Sign the Windows package, when signing is set up
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/trunk'

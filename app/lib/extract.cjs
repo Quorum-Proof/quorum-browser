@@ -30,15 +30,22 @@ function reader(limit){
  const box=el=>el.getBoundingClientRect();
  const inCell=el=>{const c=el.closest('td,th,[role=gridcell],[role=cell]');return c&&!c.querySelector(NESTED);};
  const secret=el=>el.localName==='input'&&PRIVATE.test(el.type)||/\b(cc-|one-time-code|current-password|new-password)/.test(el.autocomplete||'');
- const words=el=>{
+ // Hidden text is left out, also the one clipped pixel kept for screen readers.
+ const shows=(el,top)=>{
+  if(!el.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false;
+  for(let e=el;e;e=e===top?null:e.parentElement){const cs=e.ownerDocument.defaultView.getComputedStyle(e);if(cs.position==='absolute'&&cs.overflow!=='visible'){const r=box(e);if(r.width<=1&&r.height<=1)return false;}}
+  return true;
+ };
+ const words=(el,all)=>{
   let s='';const w=el.ownerDocument.createTreeWalker(el,4);
-  while(w.nextNode())if(!w.currentNode.parentElement?.closest('select,textarea,script,style'))s+=w.currentNode.data+' ';
+  while(w.nextNode()){const p=w.currentNode.parentElement;if(p&&!p.closest('select,textarea,script,style')&&(all||shows(p,el)))s+=w.currentNode.data+' ';}
   return flat(s);
  };
  function nameOf(el){
-  if(el.labels?.length)return words(el.labels[0]);
+  // Every visible label, because each of them is left out where it stands on the page.
+  const own=[...el.labels||[]].map(l=>words(l)).filter(Boolean).join(' ');if(own)return own;
   const ids=(el.getAttribute('aria-labelledby')||'').split(/\s+/).filter(Boolean),root=el.getRootNode();
-  const named=ids.map(id=>root.getElementById?.(id)).filter(Boolean).map(words).join(' ');
+  const named=ids.map(id=>root.getElementById?.(id)).filter(Boolean).map(e=>words(e,true)).join(' '); // A page may name a field with hidden text on purpose.
   return named||flat(el.getAttribute('aria-label')||'');
  }
  function miss(kind,el){

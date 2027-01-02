@@ -9,7 +9,11 @@ fs.rmSync(path.join(out,'results.json'),{force:true}); // An earlier pass must n
 // The two parts share nothing, so they run at the same time.
 const part=name=>new Promise(done=>{
  const child=spawn(require('electron'),['.','--qb-self-test','--qb-erp-suite','--qb-part='+name],{cwd:root,env:{...process.env,QB_ERP_OUT:out,QB_ERP_TRACE:'1'}});
- let text='',log='';const timer=setTimeout(()=>child.kill('SIGKILL'),55000);
+ let text='',log='';let timer=setTimeout(()=>{
+  child.kill('SIGKILL');
+  // A helper process can keep the pipes open. Three seconds later the run ends without them.
+  timer=setTimeout(()=>{child.stdout.destroy();child.stderr.destroy();},3000);
+ },55000);
  child.stdout.on('data',b=>{text+=b;});child.stderr.on('data',b=>{log+=b;});
  child.on('close',code=>{
   clearTimeout(timer);
