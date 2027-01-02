@@ -17,27 +17,36 @@ function ledger(set){
 }
 // Stands in for QuorumProof Runtime. It answers from books.json and signs with a key
 // made for this folder.
-const program=node=>`#!${node}
+const countEvidence=` // Only the optional rerun fixture counts checks. Its unit is one
+ // synthetic ledger ID, including IDs missing on either side.
+ const counts={};
+  const all=new Set([...Object.keys(b.left),...Object.keys(b.right)]);
+  const ids=new Set(q.claims.map(id));
+  if(!all.size || ids.size!==q.claims.length || ids.size!==all.size || [...all].some(k=>!ids.has(k)))throw Error('Fixture scope changed');
+  counts.checks_total=all.size;
+  counts.checks_passed=[...all].filter(k=>Object.hasOwn(b.left,k)&&Object.hasOwn(b.right,k)&&b.left[k]===b.right[k]).length;
+`;
+const program=(node,counted=false)=>`#!${node}
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex'),file=n=>fs.readFileSync(path.join(__dirname,n),'utf8');
 let text='';process.stdin.on('data',b=>{text+=b;});process.stdin.on('end',()=>{
  const request=text.trimEnd(),q=JSON.parse(request),b=JSON.parse(file('books.json')),id=c=>[c.key,c.line||'',c.copy||1,c.field].join('/');
  const rows=q.claims.map(c=>({left:b.left[id(c)]??null,right:b.right[id(c)]??null}));
- const body=JSON.stringify({product:'QuorumProof Runtime',version:2,check:q.check,manifest:sha(file('check-definition.json')),request_sha256:sha(request),job:'j-sample-'+q.request.slice(0,12),issued:new Date().toISOString(),
-  passed:JSON.stringify(b.left)===JSON.stringify(b.right),evidence:{bundle_sha256:sha(file('books.json')),chain_head_sha256:sha(request+JSON.stringify(rows))},rows});
+${counted?countEvidence:''} const body=JSON.stringify({product:'QuorumProof Runtime',version:2,check:q.check,manifest:sha(file('check-definition.json')),request_sha256:sha(request),job:'j-sample-'+q.request.slice(0,12),issued:new Date().toISOString(),
+  passed:JSON.stringify(b.left)===JSON.stringify(b.right),evidence:{${counted?'...counts,':''}bundle_sha256:sha(file('books.json')),chain_head_sha256:sha(request+JSON.stringify(rows))},rows});
  process.stdout.write(JSON.stringify({body,signature:crypto.sign(null,Buffer.from(body),file('answer-key.pem')).toString('base64')}));
 });
 `;
 // from names a folder with another check program and its files, to use in place of the
 // stand-in. It holds check-erp-cutover, check-definition.json and result-key.txt.
-function build(dir,{right='clean',node=process.execPath,from=''}={}){
+function build(dir,{right='clean',node=process.execPath,from='',counted=false}={}){
  fs.mkdirSync(dir,{recursive:true,mode:0o755});fs.chmodSync(dir,0o755);fs.chmodSync(path.dirname(dir),0o755);
  const company=crypto.generateKeyPairSync('ed25519'),answers=crypto.generateKeyPairSync('ed25519'),write=(n,v,mode=0o644)=>{fs.writeFileSync(path.join(dir,n),v,{mode});fs.chmodSync(path.join(dir,n),mode);};
  const own=n=>from?fs.readFileSync(path.join(from,n),'utf8'):'';
  const definition=own('check-definition.json')||JSON.stringify({check:'erp-cutover',compares:'Open items, order lines and trial balance in the old and new books'})+'\n';
  write('management.pub',company.publicKey.export({type:'spki',format:'pem'}));write('check-definition.json',definition);
- const text=own('check-erp-cutover')||program(node);write('check-erp-cutover',text,0o755);
+ const text=own('check-erp-cutover')||program(node,counted);write('check-erp-cutover',text,0o755);
  for(const n of from?fs.readdirSync(from):[])if(!['check-erp-cutover','check-definition.json','result-key.txt'].includes(n))write(n,own(n),0o600);
  if(!from){write('books.json',JSON.stringify({left:ledger('clean'),right:ledger(right)},null,1));write('answer-key.pem',answers.privateKey.export({type:'pkcs8',format:'pem'}),0o600);}
  const resultKey=own('result-key.txt').trim()||answers.publicKey.export({type:'spki',format:'der'}).toString('base64');
