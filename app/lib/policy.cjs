@@ -43,6 +43,7 @@ function historyURL(raw) {
 const METHODS=['GET','HEAD','OPTIONS','POST','PUT','PATCH','DELETE','WS','*'];
 const SAFE=['GET','HEAD','OPTIONS'];
 const OVERRIDE=/^(?:x-http-method(?:-override)?|x-method-override|_method)$/i;
+const GRAPHQL=/^(?:query|mutation|operationname|operation|variables|extensions)(?:\[.*)?$/i;
 function methodRule(r){
   if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Invalid method rule.');
   for(const k of Object.keys(r))if(!['method','path','effect','host','query','body','note'].includes(k))throw Error('Unknown method rule field.');
@@ -143,10 +144,14 @@ function batchReads(body,u){
   if(!mark)return null;
   const parts=('\n'+text).split('\n'+mark).slice(1),end=parts.pop();
   if(!parts.length||!/^--\s*$/.test(end))return null;
+  // A line that starts with two dashes could be the real boundary, so no header may.
+  const headers=lines=>lines.every(l=>/^[A-Za-z][\w-]*:/.test(l));
   for(const part of parts){
+    if(!/^[ \t]*\n/.test(part))return null;
     const [head,request='']=part.replace(/^[ \t]*\n/,'').split(/\n\n([\s\S]*)/);
+    if(!headers(head.split('\n')))return null;
     const [top,after='']=request.split(/\n\n([\s\S]*)/),[first,...rest]=top.trimEnd().split('\n'),m=/^([A-Z]+) (\S+)(?: HTTP\/1\.[01])?\s*$/.exec(first);
-    if(!/^content-type:[ \t]*application\/http[ \t]*(?:;|$)/im.test(head)||after.trim()||rest.some(l=>!/^[\w-]+:/.test(l))||!m||!add(m[1],m[2],rest.map(l=>l.split(':')[0].trim())))return null;
+    if(!/^content-type:[ \t]*application\/http[ \t]*(?:;|$)/im.test(head)||after.trim()||!headers(rest)||!m||!add(m[1],m[2],rest.map(l=>l.split(':')[0].trim())))return null;
   }
   return reads;
 }
@@ -156,7 +161,9 @@ function graphqlReads(body){
   return list.length>0&&list.every(o=>{
     if(typeof o?.query!=='string')return false;
     // Strings and comments go first, so words inside them are not mistaken for operations.
-    const s=o.query.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|#[^\n\r]*/g,' ');
+    // \""" does not end a block string. A quote left over means we read it differently than a server would.
+    const s=o.query.replace(/"""(?:\\"""|(?!\\?""")[\s\S])*"""|"(?:\\.|[^"\\\n\r])*"|#[^\n\r]*/g,' ');
+    if(s.includes('"'))return false;
     let depth=0,top='';
     for(const c of s){if('{(['.includes(c)){if(!depth)top+=c==='{'?' { ':' ';depth++;}else if('})]'.includes(c)){if(--depth<0)return false;}else if(!depth)top+=c;}
     const words=top.match(/[A-Za-z_]\w*|\{/g)||[];
@@ -170,6 +177,8 @@ function blockedBy(rules,method,u,h){
   if(!paths)return 'Unreadable request path';
   return list.some(r=>paths.some(p=>pattern(r).test(p))&&hasQuery(r,u,false))?'Blocked by method rule':'';
 }
+// Whether the policy judges a request by its method, so that a header may not change it.
+const methodsMatter=policy=>policy.readOnly||(rulesOf(policy)||[{effect:'block'}]).some(r=>r.effect==='block');
 // Empty when an allow rule opens this request.
 function opened(rules,method,u,h,body){
   const p=plainPath(u);
@@ -179,7 +188,8 @@ function opened(rules,method,u,h,body){
   if(list.some(r=>!r.body))return '';
   if(typeof body!=='string')return 'Request body could not be checked';
   for(const r of list){
-    if(r.body==='graphql'){if(graphqlReads(body))return '';continue;}
+    // Some servers run the operation in the address and ignore the one in the body.
+    if(r.body==='graphql'){if(![...u.searchParams.keys()].some(k=>GRAPHQL.test(k))&&graphqlReads(body))return '';continue;}
     const reads=batchReads(body,u);
     if(reads)return reads.map(([m,x])=>x.origin!==u.origin?'Batch reaches another site':blockedBy(rules,m,x,h)).find(Boolean)||'';
   }
@@ -299,4 +309,4 @@ function management(dir,pub){
     try{return !fs.existsSync(stop)&&verifyGrant(fs.readFileSync(file,'utf8'),pub).policyVersion>policy.policyVersion;}catch{return false;}
   }};
 }
-module.exports={CONTROLS,OVERRIDE,base,decision,destination,engines,erpReads,methodRules,hash,keyId,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};
+module.exports={CONTROLS,OVERRIDE,base,decision,destination,engines,erpReads,methodRules,methodsMatter,hash,keyId,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};

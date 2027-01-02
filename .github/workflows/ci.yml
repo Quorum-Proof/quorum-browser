@@ -12,8 +12,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 jobs:
   browser:
     name: Tests, 12-fault suite and parts list
@@ -78,14 +78,11 @@ jobs:
           retention-days: 30
 
   windows-package:
-    name: Windows package, signed when signing is set up
+    name: Windows package, not signed
     if: github.event_name == 'workflow_dispatch'
+    needs: browser
     runs-on: windows-2025
     timeout-minutes: 25
-    environment: release-signing
-    permissions:
-      contents: read
-      id-token: write # A short-lived sign-in to Azure. No password is stored.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +92,26 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run package -- win32 x64 artifacts/windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-package-unsigned-not-for-release
+          path: artifacts/windows/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that can sign. It runs no npm and nothing from this repository, so a
+  # bad build script cannot reach the signing sign-in. Trunk only, and the
+  # release-signing environment should require a reviewer as well.
+  windows-sign:
+    name: Sign the Windows package, when signing is set up
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/trunk'
+    needs: windows-package
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: release-signing
+    permissions:
+      id-token: write # A short-lived sign-in to Azure. No password is stored.
+    steps:
       - name: Is signing set up?
         id: signing
         shell: bash
@@ -105,13 +122,19 @@ jobs:
           ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
           PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          PUBLISHER: ${{ vars.ARTIFACT_SIGNING_PUBLISHER }}
         run: |
-          if [ -n "$CLIENT" ] && [ -n "$TENANT" ] && [ -n "$SUBSCRIPTION" ] && [ -n "$ENDPOINT" ] && [ -n "$ACCOUNT" ] && [ -n "$PROFILE" ]; then
+          if [ -n "$CLIENT" ] && [ -n "$TENANT" ] && [ -n "$SUBSCRIPTION" ] && [ -n "$ENDPOINT" ] && [ -n "$ACCOUNT" ] && [ -n "$PROFILE" ] && [ -n "$PUBLISHER" ]; then
             echo "ready=yes" >> "$GITHUB_OUTPUT"
           else
             echo "ready=no" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signing is not set up. This package is unsigned and is not for release."
+            echo "::notice::Signing is not set up. The package stays unsigned and is not for release."
           fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.signing.outputs.ready == 'yes'
+        with:
+          name: windows-package-unsigned-not-for-release
+          path: artifacts/windows
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         if: steps.signing.outputs.ready == 'yes'
         with:
@@ -130,16 +153,24 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-      - name: Read the signature back
+      - name: Read every signature back
         if: steps.signing.outputs.ready == 'yes'
         shell: pwsh
+        env:
+          PUBLISHER: ${{ vars.ARTIFACT_SIGNING_PUBLISHER }}
         run: |
-          $exe = Get-ChildItem artifacts\windows -Recurse -Filter 'Quorum Browser.exe' | Select-Object -First 1
-          $sig = Get-AuthenticodeSignature $exe.FullName
-          if ($sig.Status -ne 'Valid') { throw "Signature is $($sig.Status)" }
-          Write-Output "Signed by $($sig.SignerCertificate.Subject)"
+          $files = @(Get-ChildItem artifacts\windows -Recurse -File | Where-Object { $_.Extension -in '.exe', '.dll' })
+          if (-not ($files | Where-Object Name -eq 'Quorum Browser.exe')) { throw 'The browser is not in the package' }
+          $bad = @($files | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' })
+          if ($bad) { throw "Not signed: $($bad.Name -join ', ')" }
+          $main = $files | Where-Object Name -eq 'Quorum Browser.exe' | Select-Object -First 1
+          $subject = (Get-AuthenticodeSignature $main.FullName).SignerCertificate.Subject
+          if ($subject -ne $env:PUBLISHER) { throw "Signed by $subject, not by the expected publisher" }
+          Write-Output "$($files.Count) files signed. The browser is signed by $subject"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.signing.outputs.ready == 'yes'
         with:
-          name: windows-package-${{ steps.signing.outputs.ready == 'yes' && 'signed' || 'unsigned-not-for-release' }}
+          name: windows-package-signed
           path: artifacts/windows/
+          if-no-files-found: error
           retention-days: 7

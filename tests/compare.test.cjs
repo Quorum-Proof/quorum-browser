@@ -69,6 +69,26 @@ t('values are exact and hostile input is only text',()=>{
  assert.deepEqual(clean(null).text,'');assert.deepEqual(gaps(clean({text:5,frames:-1,unreadableFrames:'9',head:['x',-1,2],where:[null,{label:7}]})),[]);
 });
 
+t('a number inside text keeps its sign and its decimal point',()=>{
+ const T='Document No\tNote\n',note=(a,b)=>compare(T+'INV-1\t'+a+'\nINV-2\tx',T+'INV-1\t'+b+'\nINV-2\tx').verdict;
+ for(const [a,b] of [['AED -1,500.00','AED 1,500.00'],['AED -1500','AED 1500'],['2.5 YD','25 YD'],['(1,23,456.00)','1,23,456.00'],['lot 2.5 a','lot 25 a'],['off by -5 in all','off by 5 in all'],['off by \u22125 in all','off by 5 in all'],['12-34 left over','1234 left over'],['250.00- as agreed','250.00 as agreed']])assert.equal(note(a,b),'different',a+' and '+b);
+ for(const [a,b] of [['Net 30','NET-30'],['call 555-1234 now','Call 555 1234 now'],['AED 1,500.00','AED 1500.00'],['Paid, in full.','paid in full']])assert.equal(note(a,b),'match',a+' and '+b);
+});
+t('without a key column every other cell is compared on every row',()=>{
+ const rows=x=>({text:'Description\tAmount\tStatus\n\t250.00\tOpen\nRent\t'+x+'\tOpen',head:[0]});
+ assert.equal(compare(rows('500.00'),rows('500.00')).verdict,'match');
+ const c=compare(rows('500.00'),rows('900.00'));
+ assert.equal(c.verdict,'different');assert.deepEqual(c.typed.discrepancies.map(d=>[d.field,d.left,d.right]),[['Amount','500.00','900.00']]);
+});
+t('a customer whose name starts with Total is not a totals line',()=>{
+ const T='Customer\tDocument No\tDue date\tStatus\tAmount\n',row=(doc,due,st)=>T+'Total Quality Logistics\t'+doc+'\t'+due+'\t'+st+'\t5.00\nAcme\tINV-9\t2027-01-09\tOpen\t7.00';
+ assert.equal(compare(row('INV-1','2027-01-05','Open'),row('INV-1','2027-01-05','Open')).verdict,'match');
+ for(const other of [row('INV-2','2027-01-05','Open'),row('INV-1','2027-02-05','Open'),row('INV-1','2027-01-05','Held')])assert.equal(compare(row('INV-1','2027-01-05','Open'),other).verdict,'different');
+ const total=due=>T+'Acme\tINV-9\t2027-01-09\tOpen\t7.00\nTotal due\t\t'+due+'\t\t7.00';
+ assert.equal(compare(total('2027-01-09'),total('2027-01-09')).verdict,'match');
+ assert.equal(compare(total('2027-01-09'),total('2027-03-09')).verdict,'different');
+});
+
 // A small repeatable random source, so a failure prints a seed that can be replayed.
 const random=seed=>()=>{seed=seed+0x6D2B79F5|0;let x=Math.imul(seed^seed>>>15,1|seed);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
 function ledger(rnd){
@@ -136,6 +156,6 @@ t('a page built to be slow is answered in time and never called a match',()=>{
  for(const [name,l,r] of [['numbers that never match',rows(70000,()=>'1'),rows(70000,()=>'2')],['one label, many values',rows(9000,i=>'Total: '+i+'.01'),rows(9000,i=>'Total: '+i+'.02')],['many labels',rows(6000,i=>'Label a'+i+'x: 5.00'),rows(6000,i=>'Label b'+i+'x: 5.00')],
   ['one account, all lines different',H1+rows(9000,i=>'1200\t'+i+'.01'),H1+rows(9000,i=>'1200\t'+i+'.02')],['all documents unknown',H1+rows(8000,i=>'INV-'+i+'\t5.00'),H1+rows(8000,i=>'CM-'+(i+90000)+'\t5.00')],['many small tables',rows(5000,i=>'Document\tAmount\nINV-'+i+'\t5.00'),rows(5000,i=>'Document\tAmount\nINV-'+i+'\t6.00')],
   ['many different headers',rows(3000,i=>'Document\tAmount a'+i+'\nINV-1\t5.00'),rows(3000,i=>'Document\tAmount b'+i+'\nINV-1\t6.00')],['open brackets','('.repeat(150000)+'1','('.repeat(150000)+'2'],['one long line','1,'.repeat(75000),'2,'.repeat(75000)]]){
-  const began=Date.now(),c=compare(l,r),ms=Date.now()-began;assert.notEqual(c.verdict,'match',name);assert.ok(ms<3000,name+' took '+ms+' ms');
+  const began=Date.now(),c=compare(l,r),ms=Date.now()-began;assert.notEqual(c.verdict,'match',name);assert.ok(ms<(Number(process.env.QB_SLOW_LIMIT_MS)||3000),name+' took '+ms+' ms');
  }
 });
