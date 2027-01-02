@@ -20,8 +20,9 @@ function browser(runtime={},lock=JSON.parse(read('package-lock.json'))){
   if(!where)continue;
   const name=where.slice(where.lastIndexOf('node_modules/')+13),purl=npmPurl(name,p.version);
   // Electron is a build dependency to npm, but it is inside the app that people install.
-  // The lock file says which others only build it.
-  const inside=name==='electron'||!(p.dev||p.devOptional);
+  // The lock file says which others only build it. One that is installed twice, or that the
+  // app may use as an option, counts as inside.
+  const inside=name==='electron'||!p.dev||seen.get(purl)?.scope==='required';
   seen.set(purl,{type:name==='electron'?'framework':'library',name,version:p.version,'bom-ref':purl,purl,scope:inside?'required':'excluded',
    ...(p.license?{licenses:[/[ (]/.test(p.license)?{expression:p.license}:{license:{name:p.license}}]}:{}),
    ...(p.integrity?{hashes:p.integrity.split(' ').map(x=>({alg:x.split('-')[0].replace('sha','SHA-'),content:Buffer.from(x.slice(x.indexOf('-')+1),'base64').toString('hex')}))}:{})});

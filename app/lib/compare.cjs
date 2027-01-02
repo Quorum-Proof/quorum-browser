@@ -20,11 +20,11 @@ function literal(left,right){
 
 // ---- One value ------------------------------------------------------------
 const PLACES=10; // Decimal places kept exactly, in BigInt. No floating point.
-const CURRENCY={'$':'USD','US$':'USD','C$':'CAD','CA$':'CAD','A$':'AUD','AU$':'AUD','NZ$':'NZD','HK$':'HKD','S$':'SGD','R$':'BRL','€':'EUR','£':'GBP','¥':'JPY','₹':'INR'};
+const CURRENCY={__proto__:null,'$':'USD','US$':'USD','C$':'CAD','CA$':'CAD','A$':'AUD','AU$':'AUD','NZ$':'NZD','HK$':'HKD','S$':'SGD','R$':'BRL','€':'EUR','£':'GBP','¥':'JPY','₹':'INR'};
 for(const c of ['USD','CAD','AUD','NZD','HKD','SGD','BRL','EUR','GBP','JPY','INR','CNY','MXN','CHF','SEK','NOK','DKK','PLN','CZK','ZAR','KRW'])CURRENCY[c]=c;
-const UNIT={};
+const UNIT={__proto__:null};
 for(const [k,list] of Object.entries({EA:'EA EACH PC PCS PCE',CS:'CS CASE CASES',BX:'BX BOX BOXES',PK:'PK PACK PKG',DZ:'DZ DOZ DOZEN',PL:'PL PAL PLT PALLET',RL:'RL ROLL ROLLS',ST:'SET SETS',KG:'KG KGS',G:'G GR',LB:'LB LBS',OZ:'OZ',T:'TON TONS',L:'L LTR',GAL:'GAL',M:'M MTR',FT:'FT',IN:'IN',HR:'H HR HRS'}))for(const u of list.split(' '))UNIT[u]=k;
-const MONTH={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const MONTH={__proto__:null,jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 // 1.234,50 can only be European and 1,234.50 can only be US. 1.250 could be either.
 const ONLY_EU=/^\d{1,3}(?:\.\d{3})+,\d+$|^\d{1,3}(?:\.\d{3}){2,}$|^\d+,(?:\d{1,2}|\d{4,})$/;
 const ONLY_US=/^\d{1,3}(?:,\d{3})+\.\d+$|^\d{1,3}(?:,\d{3}){2,}$|^\d*\.(?:\d{1,2}|\d{4,})$/;
@@ -79,7 +79,7 @@ function date(text,order){
 // INV-0010422, INV10422 and inv 10422 are one document. CM-10422 is another.
 const ident=text=>/\d/.test(text)&&/^[\x20-\x7e]+$/.test(text)?text.toUpperCase().match(/[A-Z]+|\d+/g).map(x=>/\d/.test(x)?x.replace(/^0+(?=\d)/,''):x).join('|'):'';
 const core=v=>v.replace(/^[A-Z]+\|/,'');
-const WORD={y:'yes',yes:'yes',true:'yes',n:'no',no:'no',false:'no'};
+const WORD={__proto__:null,y:'yes',yes:'yes',true:'yes',n:'no',no:'no',false:'no'};
 // Punctuation is a way of writing, except around a number, where it can be the sign or the decimal point.
 const around=(m,at,s)=>{
  const before=/\p{N}/u.test(s[at-1]||''),after=/\p{N}/u.test(s[at+m.length]||'');
@@ -142,7 +142,11 @@ const title=s=>s.toLowerCase().replace(/\([^()]*\)/g,' ').replace(/[^\p{L}\p{N}]
 // Clocks, sessions and page counters change on every load. They are listed, not compared.
 const CLOCK=/^(?:(?:last |page )?(?:refreshed|updated|generated|printed|login|sign in)(?: (?:at|on))?|session(?: (?:id|time|timer|timeout|started|expires|length))?|(?:signed|logged) in(?: \w+){0,4}|copyright|(?:app |software |system )?(?:version|build|release)|pages?|(?:showing|displaying)(?: (?:rows?|records?|results?|entries|items?|pages?))?|(?:local|current|system|server) time)$/,JOIN=/^(?:to|of|at|on|by|and|through)$/;
 const TIME=String.raw`\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?`;
-const TOKEN=new RegExp(String.raw`(?<![\w.,/:-])(?:\(?-?(?:(?:US|CA|C|A)?\$|[€£¥₹])\s?\(?-?\d[\d,.]*\d?\)?-?|(?:\d{4}-\d{2}-\d{2}|\d{1,2}([/.])\d{1,2}\1(?:\d{4}|\d{2})|\d{1,2}-[A-Za-z]{3}-(?:\d{4}|\d{2}))(?:(?:T|,?\s)${TIME})?|${TIME}|[A-Z]{1,6}-?\d{2,14}|-?\d[\d,.]*\d|\d)(?![\w])`,'g');
+// A number in a sentence, with everything that can make it negative: a minus in any
+// form, brackets, a minus behind it, or CR. A colon may come right before a sign, and 100-250 is two numbers.
+const SIGN=String.raw`[+\u2212\u2013-]`,NUM=String.raw`\d(?:[\d,.]*\d)?`,COIN=String.raw`(?:(?:US|CA|C|AU|A|NZ|HK|S|R)?\$|[€£¥₹]|(?:${Object.keys(CURRENCY).filter(c=>/^[A-Z]{3}$/.test(c)).join('|')})(?=[\s\d(+\u2212\u2013-]))`;
+const SIGNED=String.raw`(?:\(\s?${SIGN}?\s?(?:${COIN}\s?)?${SIGN}?${NUM}(?:\s?(?:%|[€£¥₹]|[A-Z]{3}))?\s?\)|${SIGN}?${COIN}\s?(?:\(${NUM}\)|${SIGN}?${NUM})|${SIGN}?${NUM})(?:${SIGN}(?![\w.(]))?(?:\s?(?:[Cc][Rr]|[Dd][Rr])(?!\w))?`;
+const TOKEN=new RegExp(String.raw`(?:(?<![\w.,/-]|[\w]:(?!${SIGN}|\())|(?<=\d[/-])(?=\d))(?:(?:\d{4}-\d{2}-\d{2}|\d{1,2}([/.])\d{1,2}\1(?:\d{4}|\d{2})|\d{1,2}-[A-Za-z]{3}-(?:\d{4}|\d{2}))(?:(?:T|,?\s)${TIME})?|${TIME}|[A-Z]{1,6}-?\d{2,14}|${SIGNED})(?![\w])`,'g');
 const DOC=/^(?:INV|CM|DM|SO|PO|ORD|JE|BILL|AR|AP|GR|DN|SI|PI|PV|RV)\|\d/;
 function parse(sample,ctx){
  const tables=[],rows=[],fields=new Map(),written=new Map(),loose=[],skipped=[];

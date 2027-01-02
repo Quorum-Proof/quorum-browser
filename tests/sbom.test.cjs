@@ -9,16 +9,21 @@ t('the parts lists cover every locked package and hold nothing private',()=>{
  for(const d of [b,e]){
   assert.equal(d.bomFormat+d.specVersion,'CycloneDX1.6');assert.match(d.serialNumber,/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(new Set(d.components.map(c=>c['bom-ref'])).size,d.components.length);
-  for(const c of d.components){assert.ok(c.name&&c.version);for(const h of c.hashes||[])assert.match(h.content,h.alg==='SHA-512'?/^[0-9a-f]{128}$/:/^[0-9a-f]{40,64}$/);}
+  for(const c of d.components){assert.ok(c.name&&c.version);for(const h of c.hashes||[])assert.match(h.content,new RegExp('^[0-9a-f]{'+({'SHA-1':40,'SHA-256':64,'SHA-384':96,'SHA-512':128}[h.alg]||'unknown')+'}$'));}
   assert.doesNotMatch(JSON.stringify(d),/\/Users\/|\/home\/|C:\\\\/);
  }
  assert.deepEqual(b.components.filter(c=>c.scope==='required').map(c=>c.name).sort(),['chromium','electron','node']);
  assert.deepEqual(browser(),browser());
  // A package that ships with the app counts as part of it
  lock.packages['node_modules/shipped']={version:'1.0.0'};
- assert.equal(browser({},lock).components.find(c=>c.name==='shipped').scope,'required');
+ // Also when it is there twice, in either order, or only as an option of the app
+ lock.packages['node_modules/a/node_modules/shipped']={version:'1.0.0',dev:true};
+ lock.packages['node_modules/b/node_modules/twice']={version:'2.0.0',dev:true};lock.packages['node_modules/twice']={version:'2.0.0'};
+ lock.packages['node_modules/maybe']={version:'3.0.0',devOptional:true};lock.packages['node_modules/builds']={version:'4.0.0',dev:true};
+ const scope=Object.fromEntries(browser({},lock).components.map(c=>[c.name,c.scope]));
+ assert.deepEqual([scope.shipped,scope.twice,scope.maybe,scope.builds],['required','required','required','excluded']);
 });
-t('the parts list stops when the Electron versions cannot be read, and passes on no secrets',()=>{
+t('the parts list stops when the Electron versions cannot be read, and passes on no secrets',{skip:process.platform==='win32'&&'The stand-in for Electron is a shell script'},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qb-sbom-')),out=path.join(dir,'out'),stub=path.join(dir,'electron.cjs');
  const run=(body,...flags)=>{
   const exe=path.join(dir,'electron');fs.writeFileSync(exe,'#!/bin/sh\n'+body+'\n',{mode:0o755});

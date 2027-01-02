@@ -48,7 +48,7 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
   await doAction('policy',settings);
   // 1. The page reader.
   if(part!=='screens')for(const [i,c] of cases.entries()){
-   if(c.skip)continue;
+   if(c.skip){result.skipped=[...(result.skipped||[]),c.name+'. '+c.skip];continue;}
    step(c.name);
    await visit(server.origin+'/case/'+i,c.early?'early':'');
    if(c.early){page().stop();await until(()=>!now().loading,'the stop button');}
