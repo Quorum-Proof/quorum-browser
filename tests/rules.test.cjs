@@ -1,6 +1,6 @@
 'use strict';
 const t=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {base,decision,erpReads,methodRules,verifyGrant}=require('../app/lib/policy.cjs');
+const {base,decision,erpReads,methodRules,methodsMatter,verifyGrant}=require('../app/lib/policy.cjs'),{MORE,record}=require('../app/lib/refusals.cjs');
 const site='https://erp.example.test',rules=list=>({...base,readOnly:true,allow:['erp.example.test'],methodRules:list});
 const ask=(path,policy,method='GET',body)=>decision(site+path,policy,{method,body});
 
@@ -81,6 +81,21 @@ t('a batch part may hold only real headers',()=>{
   'dashes before a header name':['--a',H,'','GET /x HTTP/1.1','--b: 1','','--a--',''],
   'a longer mark':['--a',H,'','GET /x HTTP/1.1','','--ab',H,'','GET /y HTTP/1.1','','--a--','']
  }))assert.equal(go(b),'Request body holds a write',what);
+});
+t('a header may not change the method when a block rule or read-only mode judges by it',()=>{
+ const block=[{method:'DELETE',path:'/x*',effect:'block'}];
+ assert.equal(methodsMatter({...base,readOnly:true}),true);
+ assert.equal(methodsMatter({...base,methodRules:block}),true);
+ assert.equal(methodsMatter({...base,methodRules:erpReads}),false);assert.equal(methodsMatter(base),false);
+ assert.equal(methodsMatter({...base,methodRules:[{method:'NOPE'}]}),true,'bad rules close the door');
+});
+t('stopped writes are counted past the limit and kept apart by host',()=>{
+ const list=[],go=(url,reason='Blocked by method rule')=>record(list,{method:'POST',url},reason,3);
+ assert.equal(go('https://a.test/x'),'Blocked by method rule');assert.equal(go('https://a.test/x?again'),'');
+ assert.equal(go('https://b.test/x'),'Blocked by method rule');assert.equal(go('https://b.test/y'),'Blocked by method rule');
+ assert.equal(go('https://c.test/hidden'),MORE);assert.equal(go('https://d.test/hidden'),'');
+ assert.deepEqual(list.map(x=>[x.host,x.path,x.count]),[['a.test','/x',2],['b.test','/x',1],['b.test','/y',1],['','',2]]);
+ assert.equal(list[3].reason,MORE);
 });
 t('a live connection needs its own rule',()=>{
  const p=rules([{method:'WS',path:'/live/*',effect:'allow'}]);

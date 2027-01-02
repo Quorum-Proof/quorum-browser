@@ -175,7 +175,7 @@ function panel(key,result){
    info(n.cells+' values in '+n.rows+' rows and '+n.fields+' labelled values compared');
    for(const w of [...result.warnings,...v.unpaired])add(node('div',w,'panelCard warn'));
    const stopped=result.refused.flatMap((list,i)=>list.map(r=>[i?'Right page':'Left page',r]));
-   for(const [side,r] of stopped){const card=node('div','','panelCard warn');card.append(node('b',r.method+' '+r.path),node('span','Stopped. '+r.reason+'.'),node('small',side+(r.count>1?' · '+r.count+' times':'')));add(card);}
+   for(const [side,r] of stopped){const card=node('div','','panelCard warn');card.append(node('b',r.method?r.method+' '+r.host+r.path:'Not listed one by one'),node('span','Stopped. '+r.reason+'.'),node('small',side+(r.count>1?' · '+r.count+' times':'')));add(card);}
    for(const d of v.discrepancies.slice(0,80)){
     const card=node('div','','panelCard');
     card.append(node('b',[d.key,d.field].filter(Boolean).join(' · ')||'Value'),node('span',d.what,'negative'));

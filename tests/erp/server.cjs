@@ -24,6 +24,7 @@ function books(set){
  return d;
 }
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const READS=['GET','HEAD','OPTIONS'];
 // writes lists every change that reached the server. In read-only work it must stay empty.
 function start({cases=[]}={}){
  const writes=[],reads=[];let foreign='';
@@ -42,13 +43,15 @@ function start({cases=[]}={}){
   res.end(out.map(v=>'--reply\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(v)+'\r\n').join('')+'--reply--\r\n');
  }
  const handle=(req,res)=>{
-  const u=new URL(req.url,'http://sample.test'),c=/^\/case\/(\d+)(?:\/(\w+))?$/.exec(u.pathname);
+  let u,where;try{u=new URL(req.url,'http://sample.test');where=decodeURIComponent(u.pathname);}catch{res.writeHead(400);res.end('Bad address');return;}
+  const c=/^\/case\/(\d+)(?:\/(\w+))?$/.exec(u.pathname);
+  if(c&&!READS.includes(req.method)){writes.push({set:'case',by:req.method,what:req.url});res.writeHead(204);res.end();return;}
   if(c&&cases[c[1]]){
    if(c[2]==='never')return; // A frame that never answers.
    const x=cases[c[1]],html=(c[2]?x.parts?.[c[2]]:x.html)??'';
    res.writeHead(200,{'Content-Type':TYPES[c[2]?.endsWith('js')?'.js':'.html']});res.end(html.replaceAll('{foreign}',foreign).replaceAll('{self}','/case/'+c[1]));return;
   }
-  const m=/^\/run\/(\w+)\/(legacy|next)\/(.*)$/.exec(decodeURIComponent(u.pathname));
+  const m=/^\/run\/(\w+)\/(legacy|next)\/(.*)$/.exec(where);
   if(!m||!known(m[1])){res.writeHead(u.pathname==='/favicon.ico'?204:404);res.end();return;}
   const [,set,system,rest]=m;
   if(system==='next'&&rest==='setup.js'){
@@ -64,6 +67,7 @@ function start({cases=[]}={}){
   file(res,system+'/'+(rest||'index.html'));
  };
  const main=http.createServer(handle),other=http.createServer((req,res)=>{
+  if(!READS.includes(req.method)){writes.push({set:'elsewhere',by:req.method,what:req.url});res.writeHead(204);res.end();return;}
   if(new URL(req.url,'http://sample.test').pathname!=='/credit'){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':TYPES['.html']});res.end(fs.readFileSync(path.join(__dirname,'pages','next','credit.html')));
  });

@@ -29,7 +29,7 @@ A signed policy can add `methodRules` to handle both.
 1. The site lists come first, as before.
 2. **A block rule always wins.** It applies whether or not read-only mode is on. Upper case, encoded characters, doubled slashes and `;` parameters do not get around it.
 3. In read-only mode, an allow rule opens one POST path or one live connection. It matches the plain spelling only. PUT, PATCH and DELETE can never be opened.
-4. A request with a method override header is stopped in read-only mode.
+4. A request with a method override header is stopped in read-only mode, and whenever the policy has a block rule.
 5. Everything else follows the method filter. A policy without `methodRules` behaves exactly as it did before.
 
 If a rule is malformed, the policy is refused. If a request body cannot be read, it counts as a write.
@@ -41,4 +41,4 @@ If a rule is malformed, the policy is refused. If a request body cannot be read,
 
 ## Limits
 
-A rule sees the request, not what the server does with it. A GET that looks harmless can still change data. Use an account with a read-only role in the business system as well, and test the rules on a staging copy. A stopped request appears in the comparison panel and in the managed activity log.
+A rule sees the request, not what the server does with it. A GET that looks harmless can still change data. Use an account with a read-only role in the business system as well, and test the rules on a staging copy. A stopped request appears in the comparison panel and in the managed activity log. After 20 different ones on a page the rest are counted on one line. Private tabs are not logged.

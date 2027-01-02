@@ -1,7 +1,7 @@
 'use strict';
 // Writes a parts list for the desktop browser and one for the workflow engine, in
-// CycloneDX 1.6. It reads the two lock files and uses no network, so the same
-// commit always gives the same list.
+// CycloneDX 1.6. It reads the two lock files and the installed Electron, and uses no
+// network, so the same commit always gives the same list. Without Electron it stops.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
@@ -14,13 +14,15 @@ function document(name,version,components){
  return {bomFormat:'CycloneDX',specVersion:'1.6',serialNumber:'urn:uuid:'+[id.slice(0,8),id.slice(8,12),'5'+id.slice(13,16),'8'+id.slice(17,20),id.slice(20,32)].join('-'),version:1,
   metadata:{component:main,tools:{components:[{type:'application',name:'scripts/sbom.cjs'}]}},components};
 }
-function browser(runtime={}){
- const lock=JSON.parse(read('package-lock.json')),pkg=JSON.parse(read('package.json')),seen=new Map();
+function browser(runtime={},lock=JSON.parse(read('package-lock.json'))){
+ const pkg=JSON.parse(read('package.json')),seen=new Map();
  for(const [where,p] of Object.entries(lock.packages)){
   if(!where)continue;
   const name=where.slice(where.lastIndexOf('node_modules/')+13),purl=npmPurl(name,p.version);
-  // Electron is inside the app that people install. The rest only builds it.
-  seen.set(purl,{type:name==='electron'?'framework':'library',name,version:p.version,'bom-ref':purl,purl,scope:name==='electron'?'required':'excluded',
+  // Electron is a build dependency to npm, but it is inside the app that people install.
+  // The lock file says which others only build it.
+  const inside=name==='electron'||!(p.dev||p.devOptional);
+  seen.set(purl,{type:name==='electron'?'framework':'library',name,version:p.version,'bom-ref':purl,purl,scope:inside?'required':'excluded',
    ...(p.license?{licenses:[/[ (]/.test(p.license)?{expression:p.license}:{license:{name:p.license}}]}:{}),
    ...(p.integrity?{hashes:p.integrity.split(' ').map(x=>({alg:x.split('-')[0].replace('sha','SHA-'),content:Buffer.from(x.slice(x.indexOf('-')+1),'base64').toString('hex')}))}:{})});
  }
@@ -39,10 +41,15 @@ function engine(){
 }
 module.exports={browser,engine};
 if(require.main===module){
- const out=path.resolve(process.argv[2]||path.join(root,'artifacts','sbom'));fs.mkdirSync(out,{recursive:true});
+ const out=path.resolve(process.argv.slice(2).find(a=>!a.startsWith('--'))||path.join(root,'artifacts','sbom'));fs.mkdirSync(out,{recursive:true});
  let runtime={};
- try{runtime=JSON.parse(execFileSync(require('electron'),['-p','JSON.stringify(process.versions)'],{encoding:'utf8',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}));}
- catch{console.error('Electron is not installed here, so the Chromium and Node versions are left out.');}
+ // The child prints three versions. It gets no tokens or settings from this process.
+ const env={ELECTRON_RUN_AS_NODE:'1'};for(const k of ['PATH','HOME','SystemRoot','TEMP','TMP'])if(process.env[k])env[k]=process.env[k];
+ try{runtime=JSON.parse(execFileSync(require('electron'),['-p','JSON.stringify(process.versions)'],{encoding:'utf8',env}));}
+ catch(e){
+  console.error('The Chromium, Node and V8 versions could not be read from Electron. '+e.message);
+  if(!process.argv.includes('--without-runtime')){console.error('Nothing was written. Use --without-runtime for a list that leaves them out.');process.exit(1);}
+ }
  for(const [file,doc] of [['quorum-browser.cdx.json',browser(runtime)],['anvil.cdx.json',engine()]]){
   const text=JSON.stringify(doc,null,1)+'\n';fs.writeFileSync(path.join(out,file),text);
   console.log(file+'  '+doc.components.length+' parts  sha256 '+sha(text));

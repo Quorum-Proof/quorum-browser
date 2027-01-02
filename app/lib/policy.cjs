@@ -177,6 +177,8 @@ function blockedBy(rules,method,u,h){
   if(!paths)return 'Unreadable request path';
   return list.some(r=>paths.some(p=>pattern(r).test(p))&&hasQuery(r,u,false))?'Blocked by method rule':'';
 }
+// Whether the policy judges a request by its method, so that a header may not change it.
+const methodsMatter=policy=>policy.readOnly||(rulesOf(policy)||[{effect:'block'}]).some(r=>r.effect==='block');
 // Empty when an allow rule opens this request.
 function opened(rules,method,u,h,body){
   const p=plainPath(u);
@@ -255,4 +257,4 @@ function management(dir,pub){
     return !stopped;
   }};
 }
-module.exports={OVERRIDE,base,decision,destination,engines,erpReads,methodRules,hash,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};
+module.exports={OVERRIDE,base,decision,destination,engines,erpReads,methodRules,methodsMatter,hash,historyURL,hostName,management,matches,parseList,trackers,verifyGrant};

@@ -156,6 +156,6 @@ t('a page built to be slow is answered in time and never called a match',()=>{
  for(const [name,l,r] of [['numbers that never match',rows(70000,()=>'1'),rows(70000,()=>'2')],['one label, many values',rows(9000,i=>'Total: '+i+'.01'),rows(9000,i=>'Total: '+i+'.02')],['many labels',rows(6000,i=>'Label a'+i+'x: 5.00'),rows(6000,i=>'Label b'+i+'x: 5.00')],
   ['one account, all lines different',H1+rows(9000,i=>'1200\t'+i+'.01'),H1+rows(9000,i=>'1200\t'+i+'.02')],['all documents unknown',H1+rows(8000,i=>'INV-'+i+'\t5.00'),H1+rows(8000,i=>'CM-'+(i+90000)+'\t5.00')],['many small tables',rows(5000,i=>'Document\tAmount\nINV-'+i+'\t5.00'),rows(5000,i=>'Document\tAmount\nINV-'+i+'\t6.00')],
   ['many different headers',rows(3000,i=>'Document\tAmount a'+i+'\nINV-1\t5.00'),rows(3000,i=>'Document\tAmount b'+i+'\nINV-1\t6.00')],['open brackets','('.repeat(150000)+'1','('.repeat(150000)+'2'],['one long line','1,'.repeat(75000),'2,'.repeat(75000)]]){
-  const began=Date.now(),c=compare(l,r),ms=Date.now()-began;assert.notEqual(c.verdict,'match',name);assert.ok(ms<3000,name+' took '+ms+' ms');
+  const began=Date.now(),c=compare(l,r),ms=Date.now()-began;assert.notEqual(c.verdict,'match',name);assert.ok(ms<(Number(process.env.QB_SLOW_LIMIT_MS)||3000),name+' took '+ms+' ms');
  }
 });
