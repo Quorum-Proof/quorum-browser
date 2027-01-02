@@ -252,7 +252,7 @@ function create(t){
   if(!valid()||!ready()){e.preventDefault();return;}
   if(e.isMainFrame===false&&/^(about:blank|about:srcdoc|blob:|data:)/.test(url))return;
   const reason=decision(url,profile.policy);
-  if(reason){e.preventDefault();if(e.isMainFrame!==false)rejectNavigation(t,reason);else{blocked++;refused(t,{method:'GET',url},reason);update();}}
+  if(reason){e.preventDefault();if(e.isMainFrame!==false)rejectNavigation(t,reason);else{blocked++;refused(t,{method:'Navigation',url},reason);update();}}
  };
  c.on('will-navigate',guardNavigation);
  c.on('will-redirect',(e,url,_inPlace,main)=>{if(main!==false)guardNavigation(e,url);});

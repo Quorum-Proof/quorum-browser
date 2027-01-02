@@ -11,6 +11,7 @@ function reader(limit){
  const seen={frames:0,unreadableFrames:0,loadingFrames:0,shadowRoots:0,closedShadowHosts:0,partialGrids:0,shownRows:0,totalRows:0,drawnAreas:0};
  const SKIP=new Set(['script','style','noscript','template','head','title','desc','metadata','meta','link','defs','symbol','clippath','mask','pattern','lineargradient','radialgradient','filter','marker','audio','video','progress','meter','datalist']);
  const FRAME=new Set(['iframe','frame','object','embed']);
+ const HOSTS=new Set(['article','aside','blockquote','div','footer','h1','h2','h3','h4','h5','h6','header','main','nav','p','section','span']);
  const PRIVATE=/^(password|hidden|file|checkbox|radio|submit|button|image|reset|range|color)$/;
  const NESTED='table,[role=row],[role=grid],iframe,frame,object';
  let buf='',row=null,carry=[],term=null,size=0,nodes=0,limited=false;
@@ -83,7 +84,24 @@ function reader(limit){
   const outer=[row,carry,term];row=null;carry=[];term=null;
   try{walk(doc.body||doc.documentElement,doc.defaultView||view,depth+1,true,'normal');}
   catch{miss('unreadableFrames',el);}
-  flush();[row,carry,term]=outer;
+  orphan();flush();[row,carry,term]=outer;
+ }
+ // A term outside a list, with no answer after it, is still text on the page.
+ function orphan(){if(term?.text&&!term.used){flush();put(term.text);term.used=true;}}
+ // A closed component gives no access. The signs are a visible box with no children, or
+ // children that the component never placed on the page. A built-in element can hold one
+ // too, but an empty one may simply have a size, so there the size must be unexplained.
+ // One that was given a height of its own is not noticed.
+ function closed(el,cs,view){
+  const r=box(el),inner=[...el.children];
+  if(r.width<=1||r.height<=1)return false;
+  if(inner.length)return inner.every(c=>!c.getClientRects().length&&!/^(none|contents)$/.test(view.getComputedStyle(c).display));
+  if(el.localName.includes('-'))return !el.firstChild;
+  if(el.textContent.trim()||!el.computedStyleMap)return false;
+  const own=el.computedStyleMap(),free=k=>/^(auto|0px)$/.test(String(own.get(k)??'auto')),up=el.parentElement&&view.getComputedStyle(el.parentElement).display;
+  return /^(static|relative)$/.test(cs.position)&&!/flex|grid/.test(up||'')&&free('height')&&free('min-height')&&free('aspect-ratio')
+   &&['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].every(k=>!parseFloat(cs[k]))&&cs.content==='normal'
+   &&['::before','::after'].every(k=>/^(none|normal)$/.test(view.getComputedStyle(el,k).content));
  }
  function control(el,tag,shown){
   if(!shown||secret(el)){buf+=' ';return;}
@@ -138,6 +156,8 @@ function reader(limit){
   if(tag==='dd'&&!row?.open&&term?.text&&!el.querySelector(NESTED+',ul,ol,dl')){
    flush();put(term.text+'\t'+capture(el,view,depth,visible,space));term.used=true;return;
   }
+  // A longer answer is read as a page part, so its label goes first.
+  if(tag==='dd'&&!row?.open&&term?.text&&!term.used){flush();put(term.text);term.used=true;}
   if((tag==='tr'||role==='row'||display==='table-row')&&!row?.open){
    gap();const outer=row;row={cells:[],head:0,data:0,open:false};
    kids(el,view,depth,visible,space);endRow();row=outer;return;
@@ -161,12 +181,7 @@ function reader(limit){
   else if(tag==='slot'){const own=el.assignedNodes({flatten:true});if(own.length)for(const a of own)walk(a,view,depth+1,visible,space);else kids(el,view,depth,visible,space);}
   else if(el.shadowRoot){seen.shadowRoots++;kids(el.shadowRoot,view,depth,visible,space);}
   else{
-   if(tag.includes('-')&&visible&&el.matches(':defined')){
-    // A closed component gives no access. The signs are a visible box with no
-    // children, or children that the component never placed on the page.
-    const r=box(el),inner=[...el.children];
-    if(r.width>1&&r.height>1&&(!el.firstChild||inner.length&&inner.every(c=>!c.getClientRects().length&&view.getComputedStyle(c).display!=='none'))){miss('closedShadowHosts',el);if(block)gap();return;}
-   }
+   if(visible&&(tag.includes('-')&&el.matches(':defined')||HOSTS.has(tag))&&closed(el,cs,view)){miss('closedShadowHosts',el);if(block)gap();return;}
    kids(el,view,depth,visible,space);
   }
   if(block)gap();else if(display.startsWith('inline-'))buf+=' ';
@@ -186,7 +201,7 @@ function reader(limit){
  }
  const start=document.body||document.documentElement;
  if(start)walk(start,window,0,true,'normal');
- flush();
+ orphan();flush();
  return {text:lines.join('\n'),head,where,limited,reachedFrames:reach(document),...seen};
 }
 const LIMIT=150000;
@@ -194,7 +209,7 @@ const source=(limit=LIMIT)=>'('+reader.toString()+')('+Number(limit)+')';
 const count=v=>Number.isSafeInteger(v)&&v>0?v:0;
 // The page side is not trusted. Keep only the fields and types we expect.
 function clean(v){
- const o=v&&typeof v==='object'?v:{},out={text:typeof o.text==='string'?o.text.slice(0,LIMIT):'',limited:o.limited===true};
+ const o=v&&typeof v==='object'?v:{},out={text:typeof o.text==='string'?o.text.slice(0,LIMIT):'',limited:o.limited===true||typeof o.text==='string'&&o.text.length>LIMIT};
  out.head=Array.isArray(o.head)?o.head.filter(i=>Number.isSafeInteger(i)&&i>=0).slice(0,5000):[];
  for(const k of ['frames','reachedFrames','unreadableFrames','loadingFrames','shadowRoots','closedShadowHosts','partialGrids','shownRows','totalRows','drawnAreas'])out[k]=count(o[k]);
  out.where=Array.isArray(o.where)?o.where.slice(0,12).map(w=>({kind:String(w?.kind||'').slice(0,24),label:String(w?.label||'').slice(0,60),host:String(w?.host||'').slice(0,80)})):[];

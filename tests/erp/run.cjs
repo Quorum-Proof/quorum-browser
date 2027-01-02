@@ -23,9 +23,10 @@ const say=(ok,...s)=>console.log((ok?'PASS  ':'FAIL  ')+s.filter(Boolean).join('
 Promise.all([part('reader'),part('screens')]).then(([a,r])=>{
  // The exit code is set and the process ends by itself, so no output is cut off.
  if(!a||!r){process.exitCode=1;return;}
- r.reader=a.reader;r.ok=a.ok&&r.ok;r.seconds=Math.round((Date.now()-began)/100)/10;
+ r.reader=a.reader;r.skipped=a.skipped||[];r.ok=a.ok&&r.ok;r.seconds=Math.round((Date.now()-began)/100)/10;
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(r,null,1)+'\n');
  console.log('Page reader');for(const c of r.reader)say(c.ok,c.name,...(c.bad||[]));
+ for(const s of r.skipped)console.log('SKIP  '+s);
  console.log('\nClean switch, three runs');for(const c of r.clean)say(c.ok&&!c.falseAlarms,'run '+c.run,c.falseAlarms+' false alarms',c.compared.cells+c.compared.fields+' values compared',...c.warnings,...c.notChecked);
  console.log('\nPlanted faults, one at a time');for(const f of r.faults){const e=f.evidence;say(f.caught&&!f.surprise.length,f.id,f.title+'.',typeof e==='string'?e:e?.reason?e.method+' stopped. '+e.reason:[e?.row,e?.column,e?.what].filter(Boolean).join(', '),...f.surprise.map(s=>'UNEXPECTED '+s));}
  console.log('\nAll twelve together');say(!r.together.missed.length&&!r.together.surprise.length,r.together.caught.length+' of 12 caught',r.together.surprise.length+' unexpected',r.together.wroteToServer+' writes reached the server',...r.together.missed.map(x=>'MISSED '+x),...r.together.surprise.map(x=>'UNEXPECTED '+x));

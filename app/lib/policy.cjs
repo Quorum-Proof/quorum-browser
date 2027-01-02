@@ -81,20 +81,32 @@ function rulesOf(policy){
   return checked.get(list);
 }
 function pattern(rule){
-  if(!patterns.has(rule))patterns.set(rule,new RegExp('^'+rule.path.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[\\s\\S]*')+'$',rule.effect==='block'?'i':''));
+  if(!patterns.has(rule))patterns.set(rule,new RegExp('^'+(rule.effect==='block'?rule.path.replace(/\/(?:\.?\/)+/g,'/'):rule.path).replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[\\s\\S]*')+'$',rule.effect==='block'?'i':''));
   return patterns.get(rule);
 }
-const tidyPath=p=>{
+// One way to write a path: no empty or dot parts. Servers differ on whether ;x belongs
+// to a part, and some drop dots and spaces at the end of one or stop at a zero byte.
+function tidyPath(p,params,ends){
   const out=[];
-  for(const part of p.replace(/\\/g,'/').split('/')){const s=part.split(';')[0];if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);}
+  for(let s of p.replace(/\\/g,'/').split('/')){
+    if(params)s=s.split(';')[0];
+    if(ends&&s!=='.'&&s!=='..')s=s.split('\0')[0].replace(/[\s.]+$/,'');
+    if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);
+  }
   return '/'+out.join('/');
-};
-// Every way a server could read this path. Null when it cannot be read at all.
+}
+// A lone % is text. Everything else that can be read is, also the old %u006f form.
+const unescaped=p=>{try{return decodeURIComponent(p);}catch{return p.replace(/%u([0-9a-f]{4})|%([0-7][0-9a-f])/gi,(_,u,x)=>String.fromCharCode(parseInt(u||x,16)));}};
+// Every way a server could read this path, each with and without a slash at the end.
+// Null when it cannot be read at all.
 function pathReadings(u){
   const out=new Set();let p=u.pathname;
+  try{decodeURIComponent(p);}catch{return null;}
   for(let i=0;i<4;i++){
-    out.add(tidyPath(p));
-    let next;try{next=decodeURIComponent(p);}catch{return i?[...out]:null;}
+    for(const form of new Set([p,p.normalize('NFKC')]))for(const params of [true,false])for(const ends of [true,false]){
+      const t=tidyPath(form,params,ends);out.add(t);if(t!=='/')out.add(t+'/');
+    }
+    const next=unescaped(p);
     if(next===p)return [...out];
     p=next;
   }
@@ -107,38 +119,52 @@ function plainPath(u){
     return parts.slice(1,-1).includes('')||parts.some(s=>/[/\\;%\x00-\x1f]/.test(s)||s==='.'||s==='..')?null:parts.join('/');
   }catch{return null;}
 }
-function hasQuery(rule,u,every){
+// A block rule also looks at the same names sent as a form, because many servers mix the two.
+function hasQuery(rule,u,every,body){
+  const sent=[...u.searchParams,...(rule.query&&!every&&typeof body==='string'?new URLSearchParams(body):[])];
   return !rule.query||Object.entries(rule.query).every(([k,v])=>{
-    const got=[...u.searchParams].filter(([n])=>n.toLowerCase()===k.toLowerCase()).map(([,x])=>x.toLowerCase());
+    const got=sent.filter(([n])=>n.trim().toLowerCase()===k.toLowerCase()).map(([,x])=>x.trim().toLowerCase());
     return got.length>0&&got[every?'every':'some'](x=>v==='*'||x===v.toLowerCase());
   });
 }
 const onHost=(rule,h)=>!rule.host||matches(h,rule.host);
-// Two equal names in one object can be read either way, so that text is refused.
+// Two equal names in one object can be read either way, so that text is refused. Some
+// servers ignore case in names, so the same goes for query beside Query.
+const fold=s=>s.normalize('NFKC').toLowerCase();
 function strictJSON(text){
   const v=JSON.parse(text);
   const written=[...text.matchAll(/"(?:[^"\\]|\\.)*"\s*(:)?/g)].filter(m=>m[1]).length;
-  const count=x=>x&&typeof x==='object'?Object.values(x).reduce((n,y)=>n+count(y),Array.isArray(x)?0:Object.keys(x).length):0;
+  const count=x=>{
+    if(x&&typeof x==='object'&&!Array.isArray(x)&&new Set(Object.keys(x).map(fold)).size!==Object.keys(x).length)throw Error('Repeated name.');
+    return total(x);
+  };
+  const total=x=>x&&typeof x==='object'?Object.values(x).reduce((n,y)=>n+count(y),Array.isArray(x)?0:Object.keys(x).length):0;
   if(count(v)!==written)throw Error('Repeated name.');
   return v;
 }
+// The names a server acts on have to be written the usual way.
+const spelled=(o,...names)=>!!o&&typeof o==='object'&&Object.keys(o).every(k=>names.includes(k)||!names.some(n=>fold(n)===fold(k)));
 // The requests inside an OData batch, or null unless every part is a plain read.
 // The real boundary is in a header we do not see, so a part may hold nothing after
 // its own headers. Anything there could be another request to the server.
 function batchReads(body,u){
   const text=body.replace(/\r\n/g,'\n').trimStart(),reads=[];
   if(/[\x00-\x08\x0b-\x1f]/.test(text))return null;
+  // headers are [name, value]. A part may not name another host than the one it is sent to.
   const add=(method,target,headers)=>{
-    if(!/^(?:GET|HEAD)$/.test(method)||headers.some(h=>OVERRIDE.test(h)))return false;
+    if(!/^(?:GET|HEAD)$/.test(method)||headers.some(([k,v])=>OVERRIDE.test(k)||/^host$/i.test(k)&&String(v).trim().toLowerCase()!==u.host))return false;
     try{
       const x=new URL(target,u);
       if([...x.searchParams.keys()].some(k=>OVERRIDE.test(k)))return false;
-      reads.push([method,x]);return true;
+      reads.push([method,x]);
+      // Some servers read /Invoices inside a batch from the service, not from the host.
+      if(/^\/(?!\/)/.test(target))reads.push([method,new URL('.'+target,u)]);
+      return true;
     }catch{return false;}
   };
   if(text.startsWith('{')){
-    let list;try{list=strictJSON(text).requests;}catch{return null;}
-    return Array.isArray(list)&&list.length&&list.every(r=>r&&typeof r.url==='string'&&add(String(r.method).toUpperCase(),r.url,Object.keys(r.headers||{})))?reads:null;
+    let o,list;try{o=strictJSON(text);list=o.requests;}catch{return null;}
+    return spelled(o,'requests')&&Array.isArray(list)&&list.length&&list.every(r=>spelled(r,'method','url','headers')&&typeof r.url==='string'&&add(String(r.method).toUpperCase(),r.url,Object.entries(r.headers||{})))?reads:null;
   }
   const mark=/^(--[^\n]{1,200}?)[ \t]*\n/.exec(text)?.[1];
   if(!mark)return null;
@@ -151,7 +177,7 @@ function batchReads(body,u){
     const [head,request='']=part.replace(/^[ \t]*\n/,'').split(/\n\n([\s\S]*)/);
     if(!headers(head.split('\n')))return null;
     const [top,after='']=request.split(/\n\n([\s\S]*)/),[first,...rest]=top.trimEnd().split('\n'),m=/^([A-Z]+) (\S+)(?: HTTP\/1\.[01])?\s*$/.exec(first);
-    if(!/^content-type:[ \t]*application\/http[ \t]*(?:;|$)/im.test(head)||after.trim()||!headers(rest)||!m||!add(m[1],m[2],rest.map(l=>l.split(':')[0].trim())))return null;
+    if(!/^content-type:[ \t]*application\/http[ \t]*(?:;|$)/im.test(head)||after.trim()||!headers(rest)||!m||!add(m[1],m[2],rest.map(l=>[l.split(':')[0].trim(),l.slice(l.indexOf(':')+1)])))return null;
   }
   return reads;
 }
@@ -159,7 +185,7 @@ function graphqlReads(body){
   let v;try{v=strictJSON(body);}catch{return false;}
   const list=Array.isArray(v)?v:[v];
   return list.length>0&&list.every(o=>{
-    if(typeof o?.query!=='string')return false;
+    if(typeof o?.query!=='string'||!spelled(o,'query','operationName','variables','extensions'))return false;
     // Strings and comments go first, so words inside them are not mistaken for operations.
     // \""" does not end a block string. A quote left over means we read it differently than a server would.
     const s=o.query.replace(/"""(?:\\"""|(?!\\?""")[\s\S])*"""|"(?:\\.|[^"\\\n\r])*"|#[^\n\r]*/g,' ');
@@ -170,12 +196,59 @@ function graphqlReads(body){
     return depth===0&&/^(?:query|fragment|\{)$/.test(words[0]||'')&&!words.some(w=>w==='mutation'||w==='subscription');
   });
 }
-function blockedBy(rules,method,u,h){
-  const list=rules.filter(r=>r.effect==='block'&&onHost(r,h)&&(r.method==='*'||r.method===method));
-  if(!list.length)return '';
-  const paths=pathReadings(u);
-  if(!paths)return 'Unreadable request path';
-  return list.some(r=>paths.some(p=>pattern(r).test(p))&&hasQuery(r,u,false))?'Blocked by method rule':'';
+// The methods a server could run for this one. HEAD runs the GET handler, and so does a
+// live connection to an address that has none. OData has two names for a change.
+const ACTS={HEAD:['GET'],WS:['GET'],MERGE:['PATCH'],PATCH:['MERGE']};
+const acts=m=>[m,...(Object.hasOwn(ACTS,m)?ACTS[m]:[])];
+// Methods named in the address or the body, which many frameworks obey on a POST.
+function overrides(u,body){
+  const out=[];
+  const take=(k,v)=>{if(OVERRIDE.test(k.trim())&&typeof v==='string'&&v.trim())out.push(v.trim().toUpperCase());};
+  for(const [k,v] of u.searchParams)take(k,v);
+  if(typeof body==='string'&&/method|\\u/i.test(unescaped(body))){
+    for(const [k,v] of new URLSearchParams(body))take(k,v);
+    try{const o=JSON.parse(body);if(o&&typeof o==='object')for(const [k,v] of Object.entries(o))take(k,v);}catch{}
+    for(const m of body.matchAll(/name\s*=\s*"?([\w-]{1,40})"?/gi)){
+      if(!OVERRIDE.test(m[1]))continue;
+      const after=body.slice(m.index,m.index+2000),at=/\r?\n\r?\n/.exec(after);if(at)take(m[1],after.slice(at.index+at[0].length).split(/[\r\n]/)[0]);
+    }
+  }
+  return out;
+}
+// Requests carried inside a body, whatever they do. Anything that looks like one counts.
+const MOST=4000; // Far more than a real batch holds, and quick to go through.
+const VERBS='GET|HEAD|OPTIONS|POST|PUT|PATCH|MERGE|DELETE';
+function carried(body,u){
+  const out=[],extra=[];
+  const add=(method,target)=>{
+    for(const t of /^\/(?!\/)/.test(target)?[target,'.'+target]:[target])try{out.push([String(method).toUpperCase(),new URL(t,u)]);}catch{}
+  };
+  for(const m of body.matchAll(new RegExp('^[ \\t]*('+VERBS+')[ \\t]+([^\\r\\n]{1,4000}?)(?:[ \\t]+HTTP/[\\d.]+)?[ \\t]*\\r?$','gim')))add(m[1],m[2]);
+  for(const m of body.matchAll(/^[ \t]*([\w-]{1,40})[ \t]*:[ \t]*(\w+)[ \t]*\r?$/gm))if(OVERRIDE.test(m[1]))extra.push(m[2].toUpperCase());
+  const get=(o,name)=>Object.entries(o).filter(([k])=>fold(k)===name).map(([,v])=>v);
+  try{
+    for(const list of get(JSON.parse(body),'requests'))if(Array.isArray(list))for(const r of list)if(r&&typeof r==='object'){
+      const more=get(r,'headers').flatMap(x=>x&&typeof x==='object'?Object.entries(x).filter(([k])=>OVERRIDE.test(k)).map(([,v])=>String(v)):[]);
+      for(const url of get(r,'url'))if(typeof url==='string')for(const m of [...get(r,'method'),...more])add(m,url);
+    }
+  }catch{}
+  return out.flatMap(([m,x])=>[m,...extra].map(k=>[k,x]));
+}
+function blockedBy(rules,method,u,h,body){
+  const all=rules.filter(r=>r.effect==='block'&&onHost(r,h));
+  if(!all.length)return '';
+  const methods=new Set([method,...overrides(u,body)].flatMap(acts)),list=all.filter(r=>r.method==='*'||methods.has(r.method));
+  if(list.length){
+    const paths=pathReadings(u);
+    if(!paths)return 'Unreadable request path';
+    if(list.some(r=>paths.some(p=>pattern(r).test(p))&&hasQuery(r,u,false,body)))return 'Blocked by method rule';
+  }
+  if(SAFE.includes(method)||method==='WS'||body===undefined)return '';
+  // A batch can carry the very request that the rule is about.
+  if(typeof body!=='string')return pathReadings(u)?.some(p=>/\$batch$/i.test(p))===false?'':'Request body could not be checked';
+  const inside=carried(body,u);
+  if(inside.length>MOST)return 'Request body could not be checked';
+  return inside.some(([m,x])=>blockedBy(rules,m,x,x.hostname.toLowerCase().replace(/\.$/,'')))?'Blocked by method rule':'';
 }
 // Whether the policy judges a request by its method, so that a header may not change it.
 const methodsMatter=policy=>policy.readOnly||(rulesOf(policy)||[{effect:'block'}]).some(r=>r.effect==='block');
@@ -185,6 +258,7 @@ function opened(rules,method,u,h,body){
   if(p===null||[...u.searchParams.keys()].some(k=>OVERRIDE.test(k)))return 'Read-only method policy';
   const list=rules.filter(r=>r.effect==='allow'&&r.method===method&&onHost(r,h)&&pattern(r).test(p)&&hasQuery(r,u,true));
   if(!list.length)return 'Read-only method policy';
+  if(overrides(u,body).some(m=>!SAFE.includes(m)&&m!=='POST'))return 'Request body holds a write';
   if(list.some(r=>!r.body))return '';
   if(typeof body!=='string')return 'Request body could not be checked';
   for(const r of list){
@@ -217,8 +291,9 @@ function decision(raw,policy,opts={}){
   const socket=['ws:','wss:'].includes(u.protocol),method=socket?'WS':String(opts.method||'GET').toUpperCase();
   const rules=rulesOf(policy);
   if(!rules)return 'Invalid method rules';
-  const stopped=blockedBy(rules,method,u,h);
+  const stopped=blockedBy(rules,method,u,h,opts.body);
   if(stopped)return stopped;
+  if(policy.readOnly&&overrides(u).some(m=>!SAFE.includes(m)))return 'Read-only method policy';
   if(policy.readOnly&&!SAFE.includes(method)){
     const why=opened(rules,method,u,h,opts.body);
     if(why)return socket?'WebSockets unavailable in read-only mode':why;

@@ -82,6 +82,50 @@ t('a batch part may hold only real headers',()=>{
   'a longer mark':['--a',H,'','GET /x HTTP/1.1','','--ab',H,'','GET /y HTTP/1.1','','--a--','']
  }))assert.equal(go(b),'Request body holds a write',what);
 });
+t('no other method, path or wrapping gets a blocked action through',()=>{
+ // Not read-only, so only the block rule stands in the way
+ const open=list=>({...base,allow:['erp.example.test'],methodRules:list}),no='Blocked by method rule';
+ const get=open([{method:'GET',path:'/ap/post',effect:'block'}]),del=open([{method:'DELETE',path:'/x/Invoices(1)',effect:'block'}]);
+ for(const path of ['/ap/post','/ap/post/','/ap/post//','/ap//post','/ap/./post','/ap/x/../post','/AP/Post','/ap/p%6fst','/ap/p%256fst','/ap%2fpost','/ap%5cpost','/ap\\post','/ap;a=1/post;b=2','/ap/%2e/post','/ap/post%2f','/ap/post%20','/ap/post.','/ap/post%2e','/ap/post%00','/ap/post%00.html','/ap/post%0a','/ap/post?x=1','/ap/post/?x=1','/ap/%EF%BD%90ost','/ap/p%25u006fst','/ap/p%256fst%25FF/..;/post','/%61%70/%70%6f%73%74'])
+  for(const m of ['GET','HEAD','get'])assert.equal(ask(path,get,m),no,m+' '+path);
+ for(const path of ['/ap/posted','/ap/pos','/ap','/other/post','/ap/post/7','/100%25/ap'])assert.equal(ask(path,get),'',path);
+ assert.equal(decision('wss://erp.example.test/ap/post',get),no,'a live connection is a GET to a server that has none');
+ assert.equal(ask('/ap/%ff',get),'Unreadable request path');
+ // A rule that ends in a slash, or in a slash and a star, or is written with extra slashes
+ for(const path of ['/ap/post/','/ap/post/*','/ap//post/','/ap/./post/']){const p=open([{method:'GET',path,effect:'block'}]);for(const to of ['/ap/post/','/ap/post'])assert.equal(ask(to,p),no,path+' '+to);}
+ assert.equal(ask('/ap/post/7',open([{method:'GET',path:'/ap/post/*',effect:'block'}])),no);
+ // Another name for the method
+ const at='/x/Invoices(1)',patch=open([{method:'PATCH',path:at,effect:'block'}]);
+ assert.equal(ask(at,patch,'MERGE'),no);assert.equal(ask(at,patch,'PATCH'),no);assert.equal(ask(at,patch,'PUT'),'');
+ const forms={'form':'a=1&_method=delete','form, encoded':'%5Fmethod=DELETE','JSON':'{"_method":"DELETE"}','JSON, escaped':'{"\\u005f\\u006dethod":"DELETE"}','multipart':'--b\r\nContent-Disposition: form-data; name="_method"\r\n\r\nDELETE\r\n--b--'};
+ for(const [what,body] of Object.entries(forms))assert.equal(ask(at,del,'POST',body),no,what);
+ for(const q of ['_method=DELETE','X-HTTP-Method-Override=delete','%5Fmethod=DELETE'])assert.equal(ask(at+'?'+q,del,'POST'),no,q);
+ assert.equal(ask(at,del,'POST','a=1&method=DELETE is a word'),'');assert.equal(ask(at,del,'POST','_method=PUT'),'');
+ // The same names in the query or in a form
+ const act=open([{method:'POST',path:'/app.do',query:{action:'post'},effect:'block'}]);
+ assert.equal(ask('/app.do?action=post%20',act,'POST',''),no);assert.equal(ask('/app.do',act,'POST','id=1&Action=POST'),no);assert.equal(ask('/app.do',act,'POST','action=view'),'');
+ // Inside a batch, whoever is allowed to send it
+ const H='Content-Type: application/http\r\n\r\n',wrap=x=>'--b\r\n'+H+x+'\r\n\r\n--b--\r\n',url='/x/$batch';
+ for(const [what,body] of Object.entries({
+  'a part':wrap('DELETE Invoices(1) HTTP/1.1'),'a part with a full address':wrap('DELETE https://erp.example.test/x/Invoices(1) HTTP/1.1'),'a part with a path':wrap('DELETE /x/Invoices(1) HTTP/1.1'),'a path from the service':wrap('DELETE /Invoices(1) HTTP/1.1'),
+  'lower case':wrap('delete Invoices(1)'),'bare line ends':wrap('DELETE Invoices(1) HTTP/1.1').replace(/\r/g,''),'a renamed POST':wrap('POST Invoices(1) HTTP/1.1\r\nX-HTTP-Method: DELETE'),'a change set':'--b\r\nContent-Type: multipart/mixed; boundary=c\r\n\r\n--c\r\n'+H+'DELETE Invoices(1) HTTP/1.1\r\n\r\n--c--\r\n--b--',
+  'JSON':'{"requests":[{"id":"1","method":"delete","url":"Invoices(1)"}]}','JSON from the service':'{"requests":[{"id":"1","method":"DELETE","url":"/Invoices(1)"}]}','JSON in capitals':'{"Requests":[{"Method":"DELETE","URL":"Invoices(1)"}]}','JSON, renamed':'{"requests":[{"method":"POST","url":"Invoices(1)","headers":{"X-HTTP-Method":"DELETE"}}]}'
+ }))assert.equal(ask(url,del,'POST',body),no,what);
+ assert.equal(ask(url,del,'POST',wrap('DELETE Invoices(2) HTTP/1.1')),'');
+ assert.equal(ask(url,get,'POST',wrap('HEAD /ap/post HTTP/1.1')),no);
+ assert.equal(ask(url,del,'POST',null),'Request body could not be checked');assert.equal(ask('/note',del,'POST',null),'');
+ const began=Date.now();assert.equal(ask(url,del,'POST','GET a\n'.repeat(170000)),'Request body could not be checked');assert.ok(Date.now()-began<3000);
+});
+t('read-only mode reads a request the way any server could',()=>{
+ const p=rules([...erpReads,{method:'POST',path:'/plain',effect:'allow'}]),go=(path,body)=>ask(path,p,'POST',body),no='Request body holds a write',H='Content-Type: application/http';
+ for(const body of ['{"query":"{a}","Query":"mutation{b}"}','{"Query":"mutation{b}","query":"{a}"}','{"query":"{a}","Variables":{}}','{"query":"{a}","OPERATIONNAME":"M"}','{"query":"{a}","quer\u212a":1,"querK":2}','{"query":"{a}","extension\u017f":{}}','{"query":"{a}","variables":{"a":1,"A":2}}'])assert.equal(go('/graphql',body),no,body);
+ assert.equal(go('/graphql','{"query":"{a}","operationName":null,"variables":{"Query":1}}'),'');
+ for(const r of ['{"Requests":[{"method":"DELETE","url":"a"}],"requests":[{"method":"GET","url":"a"}]}','{"requests":[{"method":"GET","Method":"DELETE","url":"a"}]}','{"requests":[{"Method":"GET","url":"a","method":"GET"}]}','{"requests":[{"method":"GET","url":"a","URL":"b"}]}','{"requests":[{"method":"GET","url":"a","Headers":{"X-HTTP-Method":"DELETE"}}]}','{"requests":[{"method":"GET","url":"a","headers":{"Host":"other.example"}}]}'])assert.equal(go('/x/$batch',r),no,r);
+ const part=(...h)=>['--a',H,'','GET /x HTTP/1.1',...h,'','--a--',''].join('\r\n');
+ assert.equal(go('/x/$batch',part('Host: other.example')),no);assert.equal(go('/x/$batch',part('Host: erp.example.test')),'');
+ assert.equal(go('/plain','q=1'),'');assert.equal(go('/plain','q=1&_method=DELETE'),no);assert.equal(go('/plain','{"_method":"put"}'),no);
+ assert.equal(ask('/x?_method=DELETE',p),'Read-only method policy');assert.equal(ask('/x?_method=GET',p),'');
+});
 t('a header may not change the method when a block rule or read-only mode judges by it',()=>{
  const block=[{method:'DELETE',path:'/x*',effect:'block'}];
  assert.equal(methodsMatter({...base,readOnly:true}),true);

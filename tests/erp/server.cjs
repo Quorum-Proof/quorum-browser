@@ -61,9 +61,9 @@ function start({cases=[]}={}){
   if(system==='next'&&rest==='odata/$batch'&&req.method==='POST'){
    let body='';req.on('data',b=>{body+=b;});req.on('end',()=>batch(req,res,set,body));return;
   }
-  if(system==='next'&&rest==='ap/post-invoice'){writes.push({set,by:req.method+' address',what:'post '+u.searchParams.get('doc')});res.writeHead(204);res.end();return;}
+  if(system==='next'&&rest==='ap/post-invoice'&&req.method!=='OPTIONS'){writes.push({set,by:req.method+' address',what:'post '+u.searchParams.get('doc')});res.writeHead(204);res.end();return;}
   if(system==='next'&&rest==='ar/refresh'){res.writeHead(204);res.end();return;}
-  if(req.method!=='GET'){writes.push({set,by:req.method,what:rest+u.search});res.writeHead(204);res.end();return;}
+  if(!READS.includes(req.method)){writes.push({set,by:req.method,what:rest+u.search});res.writeHead(204);res.end();return;}
   file(res,system+'/'+(rest||'index.html'));
  };
  const main=http.createServer(handle),other=http.createServer((req,res)=>{
