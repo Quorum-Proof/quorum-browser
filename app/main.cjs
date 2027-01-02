@@ -2,7 +2,9 @@
 const {app,BrowserWindow,WebContentsView,Menu,session,ipcMain,dialog,clipboard}=require('electron');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'), fs=require('node:fs'), os=require('node:os');
-const {hash,decision,destination,engines,historyURL,management,parseList,trackers}=require('./lib/policy.cjs');
+const {OVERRIDE,hash,decision,destination,engines,historyURL,management,methodsMatter,parseList,trackers}=require('./lib/policy.cjs');
+const {record}=require('./lib/refusals.cjs');
+const {clean,gaps,source}=require('./lib/extract.cjs');
 const {Audit}=require('./lib/audit.cjs');
 const {compare}=require('./lib/compare.cjs');
 const {confirmProof,proof}=require('./lib/control.cjs');
@@ -58,9 +60,9 @@ function snapshot(){
    try{cert=certs.get(wc(t).session)?.get(new URL(t.url).hostname)||null;}catch{}
  }
  return {active,paired,managed,volatileSites:!partition.startsWith('persist:'),blocked,version:app.getVersion(),chromium:process.versions.chrome,checking,proofResult,
-  tabs:[...tabs.values()].map(t=>({id:t.id,url:t.url,title:t.title,secret:t.secret,pinned:t.pinned,muted:t.muted,baseline:t.baseline||null,loading:t.loading,error:t.error,home:!t.view&&!t.error,zoom:t.zoom,back:!!(live(t)&&wc(t).navigationHistory.canGoBack()),forward:!!(live(t)&&wc(t).navigationHistory.canGoForward())})),
+  tabs:[...tabs.values()].map(t=>({id:t.id,url:t.url,title:t.title,refused:t.refused||[],secret:t.secret,pinned:t.pinned,muted:t.muted,baseline:t.baseline||null,loading:t.loading,error:t.error,home:!t.view&&!t.error,zoom:t.zoom,back:!!(live(t)&&wc(t).navigationHistory.canGoBack()),forward:!!(live(t)&&wc(t).navigationHistory.canGoForward())})),
   cert,history:profile.history,marks:profile.marks,sets:profile.sets,engine:profile.engine,remember:profile.remember,
-  policy:{httpsOnly:profile.policy.httpsOnly,readOnly:profile.policy.readOnly,shields:profile.policy.shields,downloads:profile.policy.downloads,exportFiles:profile.policy.exportFiles,allow:profile.policy.allow,block:profile.policy.block,workspace:guard?.policy.workspace||'',expires:guard?.policy.expires||0},
+  policy:{httpsOnly:profile.policy.httpsOnly,readOnly:profile.policy.readOnly,shields:profile.policy.shields,downloads:profile.policy.downloads,exportFiles:profile.policy.exportFiles,allow:profile.policy.allow,block:profile.policy.block,methodRules:profile.policy.methodRules||[],workspace:guard?.policy.workspace||'',expires:guard?.policy.expires||0},
   events:audit?[...audit.tail].reverse():events,head:audit?.head||'',records:audit?.seq||0,
   downloads:downloads.map(v=>({name:v.name,received:v.received,total:v.total,state:v.state,id:v.id})),trackerCount:trackers.length};
 }
@@ -99,6 +101,30 @@ function deny(t,reason){
  if(t){t.error=reason;t.loading=false;t.baseline=null;}
  attach();update();
 }
+// The text of a request body, empty when there is none. Null when the browser did not hand all of it over.
+function bodyOf(parts){
+ if(!parts?.length)return '';
+ if(parts.some(p=>!p.bytes||p.file||p.blobUUID))return null;
+ const all=Buffer.concat(parts.map(p=>p.bytes));
+ return all.length<=1048576?all.toString('utf8'):null;
+}
+// A write that was stopped is shown on its tab and recorded once per page.
+const WRITES=new Set(['Blocked by method rule','Read-only method policy','Request body holds a write','Request body could not be checked','Batch reaches another site','WebSockets unavailable in read-only mode','Unreadable request path','Method override header']);
+const behind={list:[],since:0};
+function refused(t,req,reason,secret){
+ if(!WRITES.has(reason))return;
+ if(!t){
+  // A background worker has no tab to show it on. Record it, once for each address, and start over after ten minutes.
+  // One that belongs to a private session leaves no record.
+  if(secret)return;
+  if(Date.now()-behind.since>600000){behind.list=[];behind.since=Date.now();}
+  const why=record(behind.list,req,reason,200);if(why)note('blocked',why,req.url);
+  return;
+ }
+ t.refused=t.refused||[];
+ const why=record(t.refused,req,reason,20);
+ if(why&&!t.secret&&!secret)note('blocked',why,req.url);
+}
 function setup(ses,privateSpace){
  if(sessions.has(ses))return;
  sessions.add(ses);certs.set(ses,new Map());
@@ -122,11 +148,17 @@ function setup(ses,privateSpace){
   const frame=req.resourceType==='mainFrame';
   if(!ready())return cb({cancel:true});
   if(!frame&&/^(?:data|blob|about):/.test(req.url))return cb({});
-  const reason=decision(req.url,profile.policy,{method:req.method});
+  const reason=decision(req.url,profile.policy,{method:req.method,body:profile.policy.methodRules?bodyOf(req.uploadData):null});
   if(!reason)return cb({});
   const t=[...tabs.values()].find(t=>live(t)&&wc(t).id===req.webContentsId);
   cb({cancel:true});
-  if(frame)rejectNavigation(t,reason);else{blocked++;update();}
+  if(frame)rejectNavigation(t,reason);else{blocked++;refused(t,req,reason,privateSpace);update();}
+ });
+ // A header can turn a permitted request into another method on the server.
+ ses.webRequest.onBeforeSendHeaders((req,cb)=>{
+  if(!methodsMatter(profile.policy)||!Object.keys(req.requestHeaders).some(k=>OVERRIDE.test(k)))return cb({});
+  cb({cancel:true});blocked++;
+  refused([...tabs.values()].find(t=>live(t)&&wc(t).id===req.webContentsId),req,'Method override header',privateSpace);update();
  });
  ses.on('will-download',(e,item,contents)=>{
    const t=[...tabs.values()].find(t=>live(t)&&wc(t)===contents);
@@ -221,7 +253,7 @@ function create(t){
   if(!valid()||!ready()){e.preventDefault();return;}
   if(e.isMainFrame===false&&/^(about:blank|about:srcdoc|blob:|data:)/.test(url))return;
   const reason=decision(url,profile.policy);
-  if(reason){e.preventDefault();if(e.isMainFrame!==false)rejectNavigation(t,reason);}
+  if(reason){e.preventDefault();if(e.isMainFrame!==false)rejectNavigation(t,reason);else{blocked++;refused(t,{method:'Navigation',url},reason);update();}}
  };
  c.on('will-navigate',guardNavigation);
  c.on('will-redirect',(e,url,_inPlace,main)=>{if(main!==false)guardNavigation(e,url);});
@@ -254,7 +286,7 @@ function create(t){
    }
    attach();update();
  }
- c.on('did-navigate',(_e,url)=>visited(url));
+ c.on('did-navigate',(_e,url)=>{if(valid())t.refused=[];visited(url);});
  c.on('did-navigate-in-page',(_e,url,main)=>{if(main)visited(url);});
  c.on('page-title-updated',(_e,title)=>{if(valid()&&!t.error){t.title=title.slice(0,150);update();}});
  c.on('found-in-page',(_e,out)=>{if(valid()&&active===t.id)ui('qb:matches',[out.activeMatchOrdinal,out.matches]);});
@@ -264,7 +296,7 @@ function create(t){
   if(code===-3){if(t.pending===url)t.pending='';update();return;}
   if(url&&/^https?:/.test(url))t.url=url;
   t.pending='';
-  t.loading=false;t.error=code<=-200&&code>=-299?'Certificate check failed. This page cannot open.':'Page unavailable. '+description;
+  t.loading=false;t.error=code<=-200&&code>=-299?'Certificate check failed. This page cannot open.':code===-20&&t.lastBlock?t.lastBlock:'Page unavailable. '+description;
   attach();update();
  });
  c.on('context-menu',(_e,data)=>{
@@ -292,20 +324,32 @@ function navigate(t,raw) {
  t.pending=url;t.lastBlock='';t.error='';t.loading=true;
  const c=wc(t);attach();update();c.loadURL(url).catch(()=>{});
 }
+// One reading of a page. Chromium keeps its own list of frames, so one that the
+// page reader never reached counts as unread instead of going unnoticed.
+async function readPage(contents){
+ const known=()=>contents.mainFrame.framesInSubtree.length-1,before=known();
+ // Electron holds this call until the page finishes loading, which may be never.
+ let timer;const late=new Promise((_,no)=>{timer=setTimeout(()=>no(Error('The page did not answer. Reload it and try again.')),15000);});
+ const sample=clean(await Promise.race([contents.executeJavaScriptInIsolatedWorld(910,[{code:source()}]),late]).finally(()=>clearTimeout(timer)));
+ const missed=(contents.isDestroyed()?before:Math.min(before,known()))-sample.reachedFrames;
+ // The page counts a frame from another site itself, so these come on top.
+ if(missed>0)sample.unreadableFrames+=missed;
+ return sample;
+}
 async function checkPage(t,saveBaseline){
  if(!live(t)||t.error||t.loading||t.secret||t.id!==active)throw Error('Choose a loaded regular page.');
  const before=t.url,contents=wc(t);
  if(!saveBaseline&&!t.baseline)throw Error('Record a reference first.');
- const sample=await contents.executeJavaScriptInIsolatedWorld(910,[{code:'(document.body?.innerText || "").slice(0,150001)'}]);
+ const sample=await readPage(contents),unread=gaps(sample);
  if(!ready()||!live(t)||contents!==wc(t)||t.id!==active||t.error||t.loading||t.url!==before||contents.getURL()!==before)throw Error('The page changed. Try again.');
- if(!sample.trim())throw Error('No visible text to check.');
- const page=hash(before),digest=hash(sample.slice(0,150000));
+ if(!sample.text.trim())throw Error(unread[0]?'Nothing here could be read. '+unread[0]:'No visible text to check.');
+ const page=hash(before),digest=hash(JSON.stringify([sample.text,sample.frames,sample.unreadableFrames,sample.closedShadowHosts]));
  if(saveBaseline){
-   t.baseline={page,digest,limited:sample.length>150000,at:Date.now(),outcome:'Recorded'};
+   t.baseline={page,digest,limited:sample.limited,at:Date.now(),outcome:'Recorded',unread};
  }else{
    if(t.baseline?.page!==page)throw Error('Record a new reference for this page.');
    t.baseline.outcome=t.baseline.digest===digest?'Sample matches':'Sample changed';
-   t.baseline.checked=Date.now();t.baseline.limited=t.baseline.limited||sample.length>150000;
+   t.baseline.checked=Date.now();t.baseline.limited=t.baseline.limited||sample.limited;t.baseline.unread=unread;
  }
  note('page.check',t.baseline.outcome,before);
  update();
@@ -314,20 +358,22 @@ async function comparison(){
  const a=current(),b=tabs.get(paired);
  if(!live(a)||!live(b)||a.error||b.error)throw Error('Open two pages in split view.');
  const [left,right]=[a,b].sort((x,y)=>x.id-y.id);
+ if(left.loading||right.loading)throw Error('A page is still loading. Wait, or choose Stop, then compare.');
  const before=[left.url,right.url];
- const read=t=>wc(t).executeJavaScriptInIsolatedWorld(910,[{code:'(document.body?.innerText || "").slice(0,150000)'}]);
- const values=await Promise.all([read(left),read(right)]);
+ const values=await Promise.all([readPage(wc(left)),readPage(wc(right))]);
  if(!ready()||!live(left)||!live(right)||left.error||right.error||![left.id,right.id].includes(active)||![left.id,right.id].includes(paired)||before[0]!==left.url||before[1]!==right.url||left.loading||right.loading)throw Error('Pages changed. Wait until both finish loading.');
  const result=compare(...values);
  result.names=[left.title,right.title];
- if(!left.secret&&!right.secret)note('comparison',result.same?'same text':'different text');
+ result.refused=[left,right].map(t=>t.refused||[]);
+ if(!left.secret&&!right.secret)note('comparison',result.verdict+', '+result.typed.count+' differences, '+(result.typed.compared.cells+result.typed.compared.fields)+' values');
  return result;
 }
 async function captureVisible(contents){
  for(let attempt=0;attempt<4;attempt++){
    if(contents.isDestroyed())break;
    try{
-     const image=await contents.capturePage(undefined,{stayAwake:true});
+     // A window the system is not drawing can leave this unanswered.
+     const image=await Promise.race([contents.capturePage(undefined,{stayAwake:true}),new Promise((_,no)=>setTimeout(no,2500))]);
      if(!image.isEmpty())return image;
    }catch{}
    await new Promise(resolve=>setTimeout(resolve,150));
@@ -532,8 +578,8 @@ function start(){
  openTab();note('browser.open',managed?'managed':'personal');
  win.loadURL(shellURL).then(async()=>{
   if(testMode){try{
-   const qa=require('./test-driver.cjs');
-   const value=await qa({win,tabs,snapshot,doAction,managed,ready,guard,profile,control,openTab,clearLocalData,shortcuts,certificateError,partition,captureVisible});
+   const qa=require(!app.isPackaged&&process.argv.includes('--qb-erp-suite')?'../tests/erp/driver.cjs':'./test-driver.cjs');
+   const value=await qa({win,tabs,snapshot,doAction,managed,ready,guard,profile,control,openTab,clearLocalData,shortcuts,certificateError,partition,captureVisible,readPage});
    closing=true;
    process.stdout.write(JSON.stringify(value)+'\n',()=>app.exit(0));
   }catch(e){console.error('SELFTEST FAIL',String(e.stack).slice(0,1250));app.exit(1);}return;}

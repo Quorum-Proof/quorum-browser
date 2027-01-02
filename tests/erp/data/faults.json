@@ -1,0 +1,227 @@
+{
+ "note": "The answer key. Each fault is planted alone, then all twelve together. follows lists totals that move because of the fault.",
+ "faults": [
+  {
+   "id": "F01",
+   "title": "Invoice short by 47 cents",
+   "means": "Receivables no longer tie to the ledger. The customer is billed the wrong amount.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10422",
+     "set": {
+      "Amount": "1234.03"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "value",
+    "key": "INV-10422",
+    "field": "Amount",
+    "what": "Off by -0.47"
+   },
+   "follows": [
+    "Total, Amount",
+    "Open AR"
+   ]
+  },
+  {
+   "id": "F02",
+   "title": "Invoice points at a customer that does not exist",
+   "means": "Nobody receives the bill, and the payment has no account to land in.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10424",
+     "set": {
+      "Customer": "C-9999"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "value",
+    "key": "INV-10424",
+    "field": "Customer"
+   }
+  },
+  {
+   "id": "F03",
+   "title": "Open invoice left behind",
+   "means": "Money owed to you never reached the new system.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10427",
+     "remove": true
+    }
+   ],
+   "expect": {
+    "kind": "missing-row",
+    "key": "INV-10427"
+   },
+   "follows": [
+    "Total, Amount",
+    "Open AR"
+   ]
+  },
+  {
+   "id": "F04",
+   "title": "Invoice loaded twice",
+   "means": "The customer is asked to pay the same bill two times.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10425",
+     "repeat": true
+    }
+   ],
+   "expect": {
+    "kind": "duplicate-row",
+    "key": "INV-10425"
+   },
+   "follows": [
+    "Total, Amount",
+    "Open AR"
+   ]
+  },
+  {
+   "id": "F05",
+   "title": "Credit memo turned into a charge",
+   "means": "A customer you owe now appears to owe you.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "CM-2203",
+     "set": {
+      "Amount": "250.00"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "sign-flip",
+    "key": "CM-2203",
+    "field": "Amount"
+   },
+   "follows": [
+    "Total, Amount",
+    "Open AR"
+   ]
+  },
+  {
+   "id": "F06",
+   "title": "Day and month swapped",
+   "means": "May 6 became June 5, so the invoice sits in the wrong period.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10423",
+     "set": {
+      "DocumentDate": "2027-06-05"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "value",
+    "key": "INV-10423",
+    "field": "Inv date",
+    "what": "30 days later"
+   }
+  },
+  {
+   "id": "F07",
+   "title": "Currency changed, number kept",
+   "means": "12,480.75 US dollars became 12,480.75 Canadian dollars.",
+   "change": [
+    {
+     "table": "OpenItems",
+     "row": "INV-10426",
+     "set": {
+      "Currency": "CAD"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "currency",
+    "key": "INV-10426",
+    "field": "Amount"
+   }
+  },
+  {
+   "id": "F08",
+   "title": "Thousands separator read as a decimal point",
+   "means": "1,250 seals became 1.25. The order ships one.",
+   "change": [
+    {
+     "table": "OrderLines",
+     "row": "SO-7782",
+     "line": "1",
+     "set": {
+      "Quantity": "1.25"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "value",
+    "key": "SO-7782",
+    "field": "Qty",
+    "what": "Off by -1,248.75"
+   }
+  },
+  {
+   "id": "F09",
+   "title": "Payables landed on the debit side",
+   "means": "The trial balance no longer balances.",
+   "change": [
+    {
+     "table": "TrialBalance",
+     "row": "2000",
+     "set": {
+      "Debit": "48210.00",
+      "Credit": "0.00"
+     }
+    }
+   ],
+   "expect": {
+    "kind": "missing-value",
+    "key": "2000",
+    "field": "Debit"
+   },
+   "follows": [
+    "2000 Credit",
+    "Total, Debit",
+    "Total, Credit"
+   ]
+  },
+  {
+   "id": "F10",
+   "title": "A refresh link that posts an invoice",
+   "means": "Looking at the screen changes the books, with an ordinary GET.",
+   "behavior": "get-post",
+   "expect": {
+    "refused": "Blocked by method rule",
+    "method": "GET",
+    "path": "/ap/post-invoice"
+   }
+  },
+  {
+   "id": "F11",
+   "title": "A write hidden inside a batch of reads",
+   "means": "The page asks for notices and applies a payment in the same request.",
+   "behavior": "batch-write",
+   "expect": {
+    "refused": "Request body holds a write",
+    "method": "POST",
+    "path": "/odata/$batch"
+   }
+  },
+  {
+   "id": "F12",
+   "title": "A panel nobody can read",
+   "means": "The credit panel comes from another site. A check that skips it would call this page clean.",
+   "behavior": "foreign-panel",
+   "expect": {
+    "warning": "Right page. 1 frame could not be read: Credit limits"
+   }
+  }
+ ]
+}

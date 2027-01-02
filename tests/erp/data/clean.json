@@ -1,0 +1,166 @@
+{
+ "note": "Made-up data for a made-up company. This is what the new system holds after a clean switch.",
+ "OpenItems": [
+  {
+   "Document": "INV-10421",
+   "Customer": "C-1001",
+   "DocumentDate": "2027-04-12",
+   "DueDate": "2027-05-12",
+   "Amount": "4821.50",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10422",
+   "Customer": "C-1002",
+   "DocumentDate": "2027-04-15",
+   "DueDate": "2027-05-15",
+   "Amount": "1234.50",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10423",
+   "Customer": "C-1003",
+   "DocumentDate": "2027-05-06",
+   "DueDate": "2027-06-20",
+   "Amount": "6250.00",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10424",
+   "Customer": "C-1004",
+   "DocumentDate": "2027-04-20",
+   "DueDate": "2027-05-20",
+   "Amount": "1899.25",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10425",
+   "Customer": "C-1002",
+   "DocumentDate": "2027-04-22",
+   "DueDate": "2027-05-22",
+   "Amount": "3310.00",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10426",
+   "Customer": "C-1005",
+   "DocumentDate": "2027-04-28",
+   "DueDate": "2027-05-28",
+   "Amount": "12480.75",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10427",
+   "Customer": "C-1001",
+   "DocumentDate": "2027-04-30",
+   "DueDate": "2027-05-30",
+   "Amount": "745.10",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10428",
+   "Customer": "C-1003",
+   "DocumentDate": "2027-05-03",
+   "DueDate": "2027-06-02",
+   "Amount": "2160.00",
+   "Currency": "USD"
+  },
+  {
+   "Document": "CM-2203",
+   "Customer": "C-1002",
+   "DocumentDate": "2027-05-04",
+   "DueDate": "2027-05-04",
+   "Amount": "-250.00",
+   "Currency": "USD"
+  },
+  {
+   "Document": "INV-10429",
+   "Customer": "C-1005",
+   "DocumentDate": "2027-05-10",
+   "DueDate": "2027-06-09",
+   "Amount": "5075.40",
+   "Currency": "USD"
+  }
+ ],
+ "OrderLines": [
+  {
+   "Order": "SO-7781",
+   "Line": "1",
+   "Item": "HYD-500",
+   "Quantity": "120",
+   "Unit": "EA",
+   "Price": "14.50",
+   "Extended": "1740.00"
+  },
+  {
+   "Order": "SO-7781",
+   "Line": "2",
+   "Item": "PMP-920",
+   "Quantity": "4",
+   "Unit": "EA",
+   "Price": "892.50",
+   "Extended": "3570.00"
+  },
+  {
+   "Order": "SO-7782",
+   "Line": "1",
+   "Item": "SEAL-104",
+   "Quantity": "1250",
+   "Unit": "EA",
+   "Price": "6.10",
+   "Extended": "7625.00"
+  },
+  {
+   "Order": "SO-7782",
+   "Line": "2",
+   "Item": "VLV-330",
+   "Quantity": "36",
+   "Unit": "EA",
+   "Price": "48.25",
+   "Extended": "1737.00"
+  }
+ ],
+ "TrialBalance": [
+  {
+   "Account": "1000",
+   "Name": "Operating cash",
+   "Debit": "84200.00",
+   "Credit": "0.00"
+  },
+  {
+   "Account": "1200",
+   "Name": "Accounts receivable",
+   "Debit": "37726.50",
+   "Credit": "0.00"
+  },
+  {
+   "Account": "1400",
+   "Name": "Inventory",
+   "Debit": "52310.00",
+   "Credit": "0.00"
+  },
+  {
+   "Account": "2000",
+   "Name": "Accounts payable",
+   "Debit": "0.00",
+   "Credit": "48210.00"
+  },
+  {
+   "Account": "3100",
+   "Name": "Retained earnings",
+   "Debit": "0.00",
+   "Credit": "97026.50"
+  },
+  {
+   "Account": "4000",
+   "Name": "Revenue",
+   "Debit": "0.00",
+   "Credit": "29000.00"
+  }
+ ],
+ "Summary": {
+  "AsOf": "2027-05-31",
+  "OpenOrders": "2",
+  "LastEntry": "JE-88421"
+ }
+}

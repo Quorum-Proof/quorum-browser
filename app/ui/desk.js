@@ -40,7 +40,7 @@ function layout(){
 function hide(){
  $('side').hidden=true;section='';sig='';$('contents').replaceChildren();layout();
 }
-const names={checks:'Check page changes',history:'History',marks:'Bookmarks',sets:'Workspaces',runtime:'QuorumProof Runtime',privacy:'Privacy',policy:'Site controls',cert:'Connection',about:'About Quorum Browser',downloads:'Downloads',compare:'Text comparison'};
+const names={checks:'Check page changes',history:'History',marks:'Bookmarks',sets:'Workspaces',runtime:'QuorumProof Runtime',privacy:'Privacy',policy:'Site controls',cert:'Connection',about:'About Quorum Browser',downloads:'Downloads',compare:'Comparison'};
 function panel(key,result){
  const t=tab(),p=state.policy,content=$('contents'),m=state.managed;
  const prop={checks:[t.id,t.baseline,t.loading,t.error,t.home],history:state.history,marks:state.marks,sets:state.sets,downloads:state.downloads,
@@ -70,7 +70,12 @@ function panel(key,result){
    option('httpsOnly','Require HTTPS',p.httpsOnly);option('shields','Block known trackers',p.shields);
    info(state.trackerCount+' tracking domains and their subdomains');
    option('readOnly','Restrict request methods',p.readOnly);
-   text('Allows GET, HEAD and OPTIONS. Blocks WebSocket connections. A site can still change data with a GET request.');
+   text(p.methodRules.length?'Allows GET, HEAD and OPTIONS, plus what the rules below open. Blocks WebSocket connections without a rule.':'Allows GET, HEAD and OPTIONS. Blocks WebSocket connections. A site can still change data with a GET request.');
+   if(p.methodRules.length){
+     title('Rules by path');
+     for(const r of p.methodRules)info((r.effect==='block'?'Block ':'Allow ')+(r.method==='*'?'every method':r.method==='WS'?'live connection':r.method)+' '+(r.host||'')+r.path+(r.query?' with '+Object.entries(r.query).map(x=>x.join('=')).join(' and '):'')+(r.body?', only if every part is a read':''));
+     text('A block always wins.');
+   }
    option('downloads','Allow downloads',p.downloads);option('exportFiles','Allow PDF and image export',p.exportFiles);
    for(const [k,label] of [['allow','Allow only these domains'],['block','Always block']]){
     const input=node('textarea');input.placeholder='example.org';input.value=p[k].join('\n');input.disabled=m;
@@ -157,19 +162,37 @@ function panel(key,result){
        info('Reference saved at '+new Date(t.baseline.at).toLocaleTimeString());
        if(t.baseline.checked)info('Last check at '+new Date(t.baseline.checked).toLocaleTimeString());
        if(t.baseline.limited)text('The page exceeded the sample limit.');
+       for(const line of t.baseline.unread||[])add(node('div','Not covered by this check. '+line,'panelCard warn'));
        btn('Check now',()=>run('pageCheck'));
        row(button('Replace reference',()=>run('pageRecord')),button('Forget',()=>run('pageForget')));
        info('Reference SHA-256 '+t.baseline.digest);
      }else btn('Record reference',()=>run('pageRecord'));
-     text('Only a fingerprint of the first 150,000 characters of visible text is kept. Input values, images and changes in a database can go undetected.');
+     text('Only a fingerprint of the first 150,000 characters is kept. It covers visible text, field values and frames from the same site. Images, drawings and changes in a database can go undetected.');
    }
  }else if(key==='compare'&&result){
-   title(result.same?'Same text in sample':result.added+result.removed?'Text changed':'Line order changed');
-   text('The first 150,000 characters per page are compared locally. Up to 30 differences per side are shown.');if(result.limited)info('At least one page was truncated.');
-   for(const [i,k] of ['left','right'].entries()){
-    title((i?'Right':'Left')+' · '+result.names[i]);info((i?result.added:result.removed)+' unmatched lines');for(const value of result[k])add(node('div',value,'panelCard'));
+   const v=result.typed,n=v.compared;
+   add(node('p',result.verdict==='match'?'Values match':result.verdict==='different'?v.count+(v.count===1?' difference':' differences'):'Not fully checked','value'+(result.verdict==='match'?'':' negative')));
+   info(n.cells+' values in '+n.rows+' rows and '+n.fields+' labelled values compared');
+   for(const w of [...result.warnings,...v.unpaired])add(node('div',w,'panelCard warn'));
+   const stopped=result.refused.flatMap((list,i)=>list.map(r=>[i?'Right page':'Left page',r]));
+   for(const [side,r] of stopped){const card=node('div','','panelCard warn');card.append(node('b',r.method?r.method+' '+r.host+r.path:'Not listed one by one'),node('span','Stopped. '+r.reason+'.'),node('small',side+(r.count>1?' · '+r.count+' times':'')));add(card);}
+   for(const d of v.discrepancies.slice(0,80)){
+    const card=node('div','','panelCard');
+    card.append(node('b',[d.key,d.field].filter(Boolean).join(' · ')||'Value'),node('span',d.what,'negative'));
+    if(d.left||d.right){const g=node('div','','sides');g.append(node('small','Left'),node('span',d.left||'Blank'),node('small','Right'),node('span',d.right||'Blank'));card.append(g);}
+    add(card);
    }
+   if(v.count>80)info((v.count-80)+' more differences are not listed here');
+   for(const s of v.notes)info(s);
+   for(const [side,list] of [['left',v.only.left],['right',v.only.right]])if(list.length)info('Only on the '+side+' page, so not compared: '+list.join(', '));
    btn('Compare again',()=>cmd('compare'));
+   const fold=node('details'),into=(tag,s,c)=>fold.append(node(tag,s,c));
+   fold.open=!n.cells&&!n.fields;fold.append(node('summary',result.same?'Same text on both pages':result.added+result.removed?'Lines of text that differ':'Line order changed'));
+   into('p','The first 150,000 characters per page are compared locally. Up to 30 lines per side are shown.');if(result.limited)into('small','At least one page was truncated.');
+   for(const [i,k] of ['left','right'].entries()){
+    into('h3',(i?'Right':'Left')+' · '+result.names[i]);into('small',(i?result.added:result.removed)+' unmatched lines');for(const value of result[k])into('div',value.replaceAll('\t','  '),'panelCard');
+   }
+   add(fold);
  }else if(key==='about'){
    title('Quorum Browser '+state.version);info('Chromium '+state.chromium);text('Developer preview. Check the project page for updates. This build does not update itself.');
    btn('Project and releases',()=>visit('https://github.com/Quorum-Proof/quorum-browser'));
