@@ -163,10 +163,10 @@ jobs:
           if (-not ($files | Where-Object Name -eq 'Quorum Browser.exe')) { throw 'The browser is not in the package' }
           $bad = @($files | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' })
           if ($bad) { throw "Not signed: $($bad.Name -join ', ')" }
-          $main = $files | Where-Object Name -eq 'Quorum Browser.exe' | Select-Object -First 1
-          $subject = (Get-AuthenticodeSignature $main.FullName).SignerCertificate.Subject
-          if ($subject -ne $env:PUBLISHER) { throw "Signed by $subject, not by the expected publisher" }
-          Write-Output "$($files.Count) files signed. The browser is signed by $subject"
+          # The signing step signs every one of them, so no other publisher is expected.
+          $other = @($files | Where-Object { (Get-AuthenticodeSignature $_.FullName).SignerCertificate.Subject -ne $env:PUBLISHER })
+          if ($other) { throw "Signed by another publisher: $($other.Name -join ', ')" }
+          Write-Output "$($files.Count) files signed by $env:PUBLISHER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.signing.outputs.ready == 'yes'
         with:

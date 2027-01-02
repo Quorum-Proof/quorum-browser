@@ -74,6 +74,21 @@ t('a number inside text keeps its sign and its decimal point',()=>{
  for(const [a,b] of [['AED -1,500.00','AED 1,500.00'],['AED -1500','AED 1500'],['2.5 YD','25 YD'],['(1,23,456.00)','1,23,456.00'],['lot 2.5 a','lot 25 a'],['off by -5 in all','off by 5 in all'],['off by \u22125 in all','off by 5 in all'],['12-34 left over','1234 left over'],['250.00- as agreed','250.00 as agreed']])assert.equal(note(a,b),'different',a+' and '+b);
  for(const [a,b] of [['Net 30','NET-30'],['call 555-1234 now','Call 555 1234 now'],['AED 1,500.00','AED 1500.00'],['Paid, in full.','paid in full']])assert.equal(note(a,b),'match',a+' and '+b);
 });
+t('a number in a sentence keeps every kind of minus',()=>{
+ const say=v=>'Open balance '+v+' today',verdict=(a,b)=>compare(say(a),say(b)).verdict;
+ for(const v of ['(250.00)','( 250.00 )','250.00-','250.00 CR','250.00CR','250.00 cr','\u2212250.00','\u2013250.00','-250.00','($250.00)','$(250.00)','-$250.00','$-250.00','\u2212$250.00','USD (250.00)','(USD 250.00)','(250.00 USD)','USD -250.00','$250.00 CR','$250.00-','-\u20ac250.00','(250)']){
+  assert.equal(verdict(v,'250.00'),'different',v);assert.equal(verdict(v,v),'match',v);
+ }
+ for(const v of ['250.00 DR','+250.00','$250.00','USD 250.00'])assert.equal(verdict(v,'250.00'),'match',v);
+ assert.equal(compare('Balance owed:-250.00 x','Balance owed:250.00 x').verdict,'different');
+ assert.equal(verdict('100-250','100-900'),'different');assert.equal(verdict('3/10','3/12'),'different');
+});
+t('words that JavaScript knows are only words',()=>{
+ for(const w of ['constructor','toString','valueOf','hasOwnProperty','__proto__']){const v=read(w,{order:'MDY',style:'us'});assert.equal(typeof v.v,'string',w);const row=x=>'Document No\tNote\tAmount\nINV-1\t'+x+'\t5.00';assert.equal(compare(row(w),row(w)).verdict,'match',w);assert.equal(compare(row(w),row('other')).verdict,'different',w);}
+});
+t('a reading that was cut short says so',()=>{
+ assert.equal(clean({text:'x'.repeat(150001)}).limited,true);assert.equal(clean({text:'x'.repeat(150000)}).limited,false);assert.equal(clean({text:'x',limited:true}).limited,true);
+});
 t('without a key column every other cell is compared on every row',()=>{
  const rows=x=>({text:'Description\tAmount\tStatus\n\t250.00\tOpen\nRent\t'+x+'\tOpen',head:[0]});
  assert.equal(compare(rows('500.00'),rows('500.00')).verdict,'match');
