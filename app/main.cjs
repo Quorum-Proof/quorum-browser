@@ -2,7 +2,8 @@
 const {app,BrowserWindow,WebContentsView,Menu,session,ipcMain,dialog,clipboard}=require('electron');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'), fs=require('node:fs'), os=require('node:os');
-const {OVERRIDE,hash,decision,destination,engines,historyURL,management,parseList,trackers}=require('./lib/policy.cjs');
+const {OVERRIDE,hash,decision,destination,engines,historyURL,management,methodsMatter,parseList,trackers}=require('./lib/policy.cjs');
+const {record}=require('./lib/refusals.cjs');
 const {clean,gaps,source}=require('./lib/extract.cjs');
 const {Audit}=require('./lib/audit.cjs');
 const {compare}=require('./lib/compare.cjs');
@@ -137,22 +138,20 @@ function bodyOf(parts){
 }
 // A write that was stopped is shown on its tab and recorded once per page.
 const WRITES=new Set(['Blocked by method rule','Read-only method policy','Request body holds a write','Request body could not be checked','Batch reaches another site','WebSockets unavailable in read-only mode','Unreadable request path','Method override header']);
-const unseen=new Set();
-function refused(t,req,reason){
+const behind={list:[],since:0};
+function refused(t,req,reason,secret){
  if(!WRITES.has(reason))return;
- let path='';try{path=new URL(req.url).pathname.slice(0,120);}catch{}
  if(!t){
-  // A background worker has no tab to show it on. Record it, once for each address.
-  const key=req.method+path+reason;
-  if(!unseen.has(key)&&unseen.size<200){unseen.add(key);note('blocked',reason,req.url);}
+  // A background worker has no tab to show it on. Record it, once for each address, and start over after ten minutes.
+  // One that belongs to a private session leaves no record.
+  if(secret)return;
+  if(Date.now()-behind.since>600000){behind.list=[];behind.since=Date.now();}
+  const why=record(behind.list,req,reason,200);if(why)note('blocked',why,req.url);
   return;
  }
  t.refused=t.refused||[];
- const same=t.refused.find(x=>x.method===req.method&&x.path===path&&x.reason===reason);
- if(same){same.count++;return;}
- if(t.refused.length>=20)return;
- t.refused.push({method:req.method,path,reason,count:1});
- if(!t.secret)note('blocked',reason,req.url);
+ const why=record(t.refused,req,reason,20);
+ if(why&&!t.secret&&!secret)note('blocked',why,req.url);
 }
 function setup(ses,privateSpace){
  if(sessions.has(ses))return;
@@ -181,13 +180,13 @@ function setup(ses,privateSpace){
   if(!reason)return cb({});
   const t=[...tabs.values()].find(t=>live(t)&&wc(t).id===req.webContentsId);
   cb({cancel:true});
-  if(frame)rejectNavigation(t,reason);else{blocked++;refused(t,req,reason);update();}
+  if(frame)rejectNavigation(t,reason);else{blocked++;refused(t,req,reason,privateSpace);update();}
  });
  // A header can turn a permitted request into another method on the server.
  ses.webRequest.onBeforeSendHeaders((req,cb)=>{
-  if(!profile.policy.readOnly||!Object.keys(req.requestHeaders).some(k=>OVERRIDE.test(k)))return cb({});
+  if(!methodsMatter(profile.policy)||!Object.keys(req.requestHeaders).some(k=>OVERRIDE.test(k)))return cb({});
   cb({cancel:true});blocked++;
-  refused([...tabs.values()].find(t=>live(t)&&wc(t).id===req.webContentsId),req,'Method override header');update();
+  refused([...tabs.values()].find(t=>live(t)&&wc(t).id===req.webContentsId),req,'Method override header',privateSpace);update();
  });
  ses.on('will-download',(e,item,contents)=>{
    const t=[...tabs.values()].find(t=>live(t)&&wc(t)===contents);

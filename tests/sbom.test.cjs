@@ -1,5 +1,5 @@
 'use strict';
-const t=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const t=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const {browser,engine}=require('../scripts/sbom.cjs'),root=path.join(__dirname,'..');
 t('the parts lists cover every locked package and hold nothing private',()=>{
  const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8')),names=new Set(Object.entries(lock.packages).filter(([k])=>k).map(([k,p])=>k.slice(k.lastIndexOf('node_modules/')+13)+'@'+p.version));
@@ -14,4 +14,21 @@ t('the parts lists cover every locked package and hold nothing private',()=>{
  }
  assert.deepEqual(b.components.filter(c=>c.scope==='required').map(c=>c.name).sort(),['chromium','electron','node']);
  assert.deepEqual(browser(),browser());
+ // A package that ships with the app counts as part of it
+ lock.packages['node_modules/shipped']={version:'1.0.0'};
+ assert.equal(browser({},lock).components.find(c=>c.name==='shipped').scope,'required');
+});
+t('the parts list stops when the Electron versions cannot be read, and passes on no secrets',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qb-sbom-')),out=path.join(dir,'out'),stub=path.join(dir,'electron.cjs');
+ const run=(body,...flags)=>{
+  const exe=path.join(dir,'electron');fs.writeFileSync(exe,'#!/bin/sh\n'+body+'\n',{mode:0o755});
+  fs.writeFileSync(stub,"const M=require('node:module'),o=M._load;M._load=(n,...r)=>n==='electron'?"+JSON.stringify(exe)+":o(n,...r);");
+  return spawnSync(process.execPath,['--require',stub,path.join(root,'scripts/sbom.cjs'),out,...flags],{encoding:'utf8',env:{...process.env,SECRET_TOKEN:'do-not-pass'}});
+ };
+ try{
+  const failed=run('echo broken >&2; exit 3');assert.equal(failed.status,1);assert.match(failed.stderr,/could not be read/);assert.deepEqual(fs.readdirSync(out),[]);
+  assert.equal(run('exit 3','--without-runtime').status,0);
+  const good=run('[ -z "$SECRET_TOKEN" ] || exit 4\necho \'{"chrome":"1.2.3","node":"4.5.6","v8":"7.8.9"}\'');assert.equal(good.status,0,good.stderr);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(out,'quorum-browser.cdx.json'),'utf8')).components.some(c=>c.name==='chromium'&&c.version==='1.2.3'));
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

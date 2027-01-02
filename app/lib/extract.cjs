@@ -202,7 +202,8 @@ function clean(v){
 }
 const plural=(n,one,many)=>n+' '+(n===1?one:many);
 const names=(sample,kind)=>{const s=sample.where.filter(w=>w.kind===kind).map(w=>w.label&&w.host?w.label+' ('+w.host+')':w.label||w.host).filter(Boolean);return s.length?': '+s.join(', '):'';};
-// Everything that keeps a reading from being complete, in plain words.
+// Everything that keeps a reading from being complete, in plain words. Drawings are
+// not here: they are often only decoration, so each caller reports drawnAreas itself.
 function gaps(sample){
  const out=[];
  if(sample.unreadableFrames)out.push(plural(sample.unreadableFrames,'frame','frames')+' could not be read'+names(sample,'unreadableFrames')+'.');

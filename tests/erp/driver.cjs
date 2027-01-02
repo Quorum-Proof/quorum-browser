@@ -124,7 +124,7 @@ module.exports=async({win,tabs,snapshot,doAction,profile,captureVisible,readPage
   profile.policy.methodRules=rules;await visit(server.origin+'/run/clean/next/','screen');
   const plain=await Promise.all([...tabs.values()].filter(t=>t.view).map(t=>t.view.webContents.executeJavaScript('document.body.innerText')));
   result.controls.push({name:'Plain page text, as read before, holds no invoice from either system',ok:plain.length===2&&plain.every(s=>!/INV-?10422/.test(s))});
-  result.ok=result.clean.length===3&&result.clean.every(r=>r.ok&&!r.falseAlarms)&&result.faults.length===12&&result.faults.every(f=>f.caught&&!f.surprise.length)&&!result.together.missed.length&&!result.together.surprise.length&&result.controls.every(c=>c.ok);
+  result.ok=result.clean.length===3&&result.clean.every(r=>r.ok&&!r.falseAlarms)&&result.faults.length===12&&result.faults.every(f=>f.caught&&!f.surprise.length)&&!result.together.missed.length&&!result.together.surprise.length&&result.controls.every(c=>c.ok)&&(result.reader||[]).every(r=>r.ok);
  }finally{clearTimeout(limit);server.stop();}
  return result;
 };

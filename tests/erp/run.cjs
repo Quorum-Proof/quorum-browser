@@ -5,6 +5,7 @@
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.join(__dirname,'..','..'),out=path.resolve(process.argv[2]||path.join(root,'artifacts','erp')),began=Date.now();
 fs.mkdirSync(out,{recursive:true});
+fs.rmSync(path.join(out,'results.json'),{force:true}); // An earlier pass must not stand in for this run.
 // The browsers keep their temporary profiles in here, and it goes away at the end.
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'qb-'));
 // The two parts share nothing, so they run at the same time.
@@ -15,7 +16,8 @@ const part=name=>new Promise(done=>{
  child.on('close',code=>{
   clearTimeout(timer);
   const line=text.split('\n').find(l=>l.startsWith('{"ok"'));
-  if(line)return done(JSON.parse(line));
+  // A result from a process that then crashed or had to be stopped is not a pass.
+  if(line){const r=JSON.parse(line);if(code!==0&&r.ok){r.ok=false;console.error('The '+name+' part reported success but ended with '+code);}return done(r);}
   console.error('The '+name+' part did not return a result. Exit '+code+'\n'+log.split('\n').filter(l=>/SELFTEST|Error|TRACE/.test(l)).slice(-8).join('\n'));done(null);
  });
 });
