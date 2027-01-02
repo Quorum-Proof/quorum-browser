@@ -21,6 +21,9 @@ t('the parts lists cover every locked package and hold nothing private',()=>{
  lock.packages['node_modules/b/node_modules/twice']={version:'2.0.0',dev:true};lock.packages['node_modules/twice']={version:'2.0.0'};
  lock.packages['node_modules/maybe']={version:'3.0.0',devOptional:true};lock.packages['node_modules/builds']={version:'4.0.0',dev:true};
  const scope=Object.fromEntries(browser({},lock).components.map(c=>[c.name,c.scope]));
+ const licenses={"MIT":0,'(MIT)':1,'(MIT OR Apache-2.0)':1,'Apache-2.0 WITH LLVM-exception':1,'SEE LICENSE IN LICENSE.txt':0,'SEE LICENSE IN A OR B':0,'UNLICENSED':0,'Public domain':0,'MIT / X11':0};
+ Object.keys(licenses).forEach((l,i)=>{lock.packages['node_modules/l'+i]={version:'1.0.0',license:l};});
+ const said=browser({},lock).components;Object.entries(licenses).forEach(([l,is],i)=>assert.deepEqual(said.find(c=>c.name==='l'+i).licenses,[is?{expression:l}:{license:{name:l}}]));
  assert.deepEqual([scope.shipped,scope.twice,scope.maybe,scope.builds],['required','required','required','excluded']);
 });
 t('the parts list stops when the Electron versions cannot be read, and passes on no secrets',{skip:process.platform==='win32'&&'The stand-in for Electron is a shell script'},()=>{

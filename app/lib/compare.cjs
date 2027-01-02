@@ -4,7 +4,8 @@
 // 2. Business values: money, dates, quantities and document numbers, matched by
 //    row and column name. $1,234.50 equals 1234.50. It does not equal 1234.03,
 //    a missing row, or a panel that could not be read.
-// A value that cannot be matched is reported. It is never dropped.
+// A value that cannot be matched is reported. It is never dropped. A blank cell and a
+// zero count as equal, because systems write nothing either way, and a note says so.
 const {LIMIT,clean,gaps}=require('./extract.cjs');
 
 function literal(left,right){
@@ -274,6 +275,7 @@ function typed(left,right,opts={}){
  const cl=habits(left.text,opts.order),cr=habits(right.text,opts.order),L=parse(left,cl),R=parse(right,cr);
  const out=[],notes=[],values=[],columns=new Map(),maps=new Map(),touched=new Set(),only={left:new Set(),right:new Set()},unpaired=new Set();
  const compared={rows:0,cells:0,fields:0};
+ let blanks=0;const zero=(x,y)=>{if(x?.t==='blank'&&y?.t==='num'||y?.t==='blank'&&x?.t==='num')if(!differs(x,y))blanks++;};
  const say=(kind,key,field,a,b,what,at=1e9)=>out.push({kind,key,field,left:a?.text??'',right:b?.text??'',what:what||explain(kind,a,b),at});
  const bare=t=>t.cols||Array.from({length:t.width},(_,j)=>({name:'column '+(j+1),label:'Column '+(j+1),means:[]}));
  const holds=(t,j)=>t.rows.some(r=>r.vals[j]?.t==='num');
@@ -361,7 +363,7 @@ function typed(left,right,opts={}){
   compared.rows++;touched.add(a.table).add(b.table);columnGaps(a,b);
   for(const [i,j,name,id] of cells(a,b)){
    const x=a.vals[i],y=b.vals[j],kind=differs(x,y);
-   compared.cells++;
+   compared.cells++;zero(x,y);
    push(columns,id,{kind,key:a.name,name,x,y,at:a.n});
    const field=means(a,i)||means(b,j);if(field!=='line')ask(a,lineOf(a)||lineOf(b),field,x,y);
   }
@@ -409,6 +411,7 @@ function typed(left,right,opts={}){
  for(const [i,j] of f.pairs){
   const as=L.fields.get(fl[i].name),bs=R.fields.get(fr[j].name),name=L.written.get(fl[i].name),[a,b]=leftOver(as,bs);
   compared.fields+=Math.max(as.length,bs.length);
+  if(as.length===1&&bs.length===1)zero(as[0],bs[0]);
   if(opts.values&&as.length===1&&bs.length===1)values.push({key:'',line:'',field:/^total /.test(fl[i].name)?fl[i].name:fl[i].means[0]||fr[j].means[0]||'',left:as[0],right:bs[0]});
   // Two panels can both say Total. The same values in another order may belong to the other one.
   if(!a.length&&!b.length&&as.some((x,n)=>differs(x,bs[n])))unpaired.add(name+' appears '+as.length+' times with the same values in another order. Check which one belongs where.');
@@ -422,6 +425,7 @@ function typed(left,right,opts={}){
  const loose=leftOver(L.loose,R.loose).flat().length;
  if(loose)unpaired.add(loose+' values had no label to match them by.');
 
+ if(blanks)notes.push(blanks+(blanks===1?' value is':' values are')+' blank on one side and zero on the other. They count as equal.');
  if(cl.order!==cr.order)notes.push('Dates read day first on the '+(cl.order==='DMY'?'left':'right')+' page.');
  const clocks=new Set([...L.skipped,...R.skipped]);
  if(clocks.size)notes.push('Not compared, they change on every load: '+[...clocks].slice(0,6).join(', ')+'.');
